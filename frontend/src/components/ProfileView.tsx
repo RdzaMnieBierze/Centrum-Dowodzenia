@@ -1,0 +1,53 @@
+import { useEffect, useState } from 'react';
+import { api } from '../api';
+import { WeightChart } from './WeightChart';
+import type { ProfileSummary } from '../types';
+import { formatDate, formatDuration, toIso } from '../utils';
+
+type Props = {
+  summary: ProfileSummary;
+  onSaved: () => Promise<void>;
+  onNotice: (message: string, error?: boolean) => void;
+};
+
+export function ProfileView({ summary, onSaved, onNotice }: Props) {
+  const [height, setHeight] = useState(summary.height_cm?.toString() ?? '');
+  const [weight, setWeight] = useState('');
+
+  useEffect(() => {
+    setHeight(summary.height_cm?.toString() ?? '');
+  }, [summary.profile.id, summary.height_cm]);
+
+  async function saveHeight() {
+    try {
+      await api.saveHeight(Number(height));
+      await onSaved();
+      onNotice('Wzrost zapisany');
+    } catch (error) {
+      onNotice(error instanceof Error ? error.message : 'Nie udało się zapisać wzrostu', true);
+    }
+  }
+
+  async function saveWeight() {
+    try {
+      await api.saveWeight(toIso(new Date()), Number(weight));
+      setWeight('');
+      await onSaved();
+      onNotice('Pomiar wagi zapisany');
+    } catch (error) {
+      onNotice(error instanceof Error ? error.message : 'Nie udało się zapisać wagi', true);
+    }
+  }
+
+  return (
+    <section className="panel profile-view">
+      <div className="profile-view-heading"><div><p className="eyebrow">Mój profil</p><h1>{summary.profile.username}</h1><p className="overview-copy">Twoje podstawowe dane i najważniejsze statystyki aktywności.</p></div></div>
+      <div className="profile-stats"><div className="profile-stat"><strong>{summary.stats.completed_days}</strong><span>zaliczonych dni</span></div><div className="profile-stat"><strong>{formatDuration(summary.stats.active_seconds)}</strong><span>czasu aktywności</span></div></div>
+      <div className="profile-data-grid">
+        <section className="profile-data-card"><h3>Wzrost</h3><p>Zapisz wzrost profilu. Możesz go później poprawić.</p><div className="profile-input-row"><input className="profile-input" value={height} onChange={(event) => setHeight(event.target.value)} type="number" min="50" max="300" step="0.1" placeholder="np. 178" /><button className="profile-save" type="button" onClick={() => void saveHeight()}>Zapisz</button></div></section>
+        <section className="profile-data-card"><h3>Waga</h3><p>Pomiar zostanie zapisany automatycznie z dzisiejszą datą.</p><div className="profile-input-row"><input className="profile-input" value={weight} onChange={(event) => setWeight(event.target.value)} type="number" min="1" max="500" step="0.1" placeholder="Waga w kg" /><button className="profile-save" type="button" onClick={() => void saveWeight()}>Dodaj</button></div><div className="weight-history">{summary.weights.length ? summary.weights.map((entry) => <div className="weight-entry" key={entry.measurement_date}><span>{formatDate(entry.measurement_date)}</span><strong>{entry.weight_kg} kg</strong></div>) : <div className="empty">Brak zapisanych pomiarów.</div>}</div></section>
+      </div>
+      <section className="profile-data-card weight-chart-card"><h3>Historia wagi</h3><p>Zmiana masy ciała w czasie.</p><WeightChart weights={summary.weights} /></section>
+    </section>
+  );
+}
