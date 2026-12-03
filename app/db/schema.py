@@ -104,11 +104,39 @@ class DatabaseInitializer:
                     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
                     UNIQUE(user_id, measurement_date)
                 );
+
+                CREATE TABLE IF NOT EXISTS note_boards (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    name TEXT NOT NULL,
+                    access_scope TEXT NOT NULL CHECK(access_scope IN ('antek', 'julka', 'shared')),
+                    created_by_user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+                );
+
+                CREATE TABLE IF NOT EXISTS sticky_notes (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    board_id INTEGER NOT NULL REFERENCES note_boards(id) ON DELETE CASCADE,
+                    content TEXT NOT NULL,
+                    color TEXT NOT NULL,
+                    due_date TEXT,
+                    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+                );
+
+                CREATE TABLE IF NOT EXISTS dashboard_preferences (
+                    account_key TEXT PRIMARY KEY,
+                    app_order TEXT NOT NULL
+                );
+
                 """
             )
             self._migrate_existing_schema(db)
             self._migrate_legacy_sets(db)
             self._seed_profiles(db)
+            db.execute(
+                "INSERT OR IGNORE INTO dashboard_preferences (account_key, app_order) VALUES (?, ?)",
+                ('development', json.dumps(DASHBOARD_DEFAULT_ORDER)),
+            )
 
     def _migrate_existing_schema(self, db):
         user_columns = {row[1] for row in db.execute("PRAGMA table_info(users)").fetchall()}

@@ -208,6 +208,66 @@ def create_profile(body: NewProfileRequest):
         handle_value_error(error)
 
 
+@router.get("/notes")
+def notes(request: Request):
+    try:
+        return notes_service.get_overview(active_profile_id(request))
+    except ValueError as error:
+        handle_value_error(error)
+
+
+@router.post("/notes/boards", status_code=201)
+def create_note_board(body: NoteBoardRequest, request: Request):
+    try:
+        return notes_service.create_board(active_profile_id(request), body)
+    except ValueError as error:
+        handle_value_error(error)
+
+
+@router.patch("/notes/boards/{board_id}")
+def update_note_board(board_id: int, body: NoteBoardRequest, request: Request):
+    try:
+        return notes_service.update_board(active_profile_id(request), board_id, body)
+    except ValueError as error:
+        handle_value_error(error)
+
+
+@router.delete("/notes/boards/{board_id}")
+def delete_note_board(board_id: int, request: Request):
+    try:
+        if not notes_service.delete_board(active_profile_id(request), board_id):
+            raise HTTPException(status_code=404, detail="Nie znaleziono tablicy")
+        return {"ok": True}
+    except ValueError as error:
+        handle_value_error(error)
+
+
+@router.post("/notes/boards/{board_id}/notes", status_code=201)
+def create_sticky_note(board_id: int, body: StickyNoteRequest, request: Request):
+    try:
+        return notes_service.create_note(active_profile_id(request), board_id, body)
+    except ValueError as error:
+        handle_value_error(error)
+
+
+@router.patch("/notes/{note_id}")
+def update_sticky_note(note_id: int, body: StickyNoteRequest, request: Request):
+    try:
+        return notes_service.update_note(active_profile_id(request), note_id, body)
+    except ValueError as error:
+        handle_value_error(error)
+
+
+@router.delete("/notes/{note_id}")
+def delete_sticky_note(note_id: int, request: Request):
+    try:
+        if not notes_service.delete_note(active_profile_id(request), note_id):
+            raise HTTPException(status_code=404, detail="Nie znaleziono karteczki")
+        return {"ok": True}
+    except ValueError as error:
+        handle_value_error(error)
+
+
 @router.get("/profile")
 def profile(request: Request):
     selected_profile = active_profile(request)
