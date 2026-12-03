@@ -180,6 +180,21 @@ def profiles(request: Request):
     return user_service.list_workout_profiles()
 
 
+@router.get("/dashboard/preferences")
+def dashboard_preferences(request: Request):
+    authenticated_session(request)
+    return dashboard_service.get_preferences()
+
+
+@router.put("/dashboard/preferences/order")
+def save_dashboard_order(body: DashboardOrderRequest, request: Request):
+    try:
+        authenticated_session(request)
+        return dashboard_service.save_order(body.order)
+    except ValueError as error:
+        handle_value_error(error)
+
+
 @router.post("/profiles/{profile_id}/select")
 def select_profile(profile_id: int, request: Request):
     if settings.auth_enabled and profile_id != active_profile_id(request):

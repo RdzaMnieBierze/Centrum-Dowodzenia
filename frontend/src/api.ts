@@ -1,6 +1,12 @@
 import type {
   CalendarDay,
+  AuthSession,
+  DashboardPreferences,
   Exercise,
+  ExerciseStats,
+  NoteAccessScope,
+  NoteColor,
+  NotesOverview,
   Profile,
   ProfileSummary,
   WorkoutDay,
@@ -23,11 +29,27 @@ async function request<T>(url: string, options: RequestInit = {}): Promise<T> {
 }
 
 export const api = {
+  authSession: () => request<AuthSession>('/api/auth/session'),
+  login: (username: string, password: string) => request<AuthSession>('/api/auth/login', {
+    method: 'POST',
+    body: JSON.stringify({ username, password }),
+  }),
+  changePassword: (currentPassword: string, newPassword: string) => request<AuthSession>('/api/auth/change-password', {
+    method: 'POST',
+    body: JSON.stringify({ current_password: currentPassword, new_password: newPassword }),
+  }),
+  logout: () => request<{ authenticated: false }>('/api/auth/logout', { method: 'POST' }),
   profiles: () => request<Profile[]>('/api/profiles'),
   bootstrap: () => request<{ profile: Profile; exercises: Exercise[] }>('/api/bootstrap'),
+  dashboardPreferences: () => request<DashboardPreferences>('/api/dashboard/preferences'),
+  saveDashboardOrder: (order: string[]) => request<DashboardPreferences>('/api/dashboard/preferences/order', {
+    method: 'PUT',
+    body: JSON.stringify({ order }),
+  }),
   selectProfile: (profileId: number) => request(`/api/profiles/${profileId}/select`, { method: 'POST' }),
   calendar: (year: number, month: number) => request<{ days: CalendarDay[] }>(`/api/calendar?year=${year}&month=${month}`),
   workout: (date: string) => request<WorkoutDay>(`/api/workouts?workout_date=${date}`),
+  deleteWorkout: (date: string) => request(`/api/workouts/${date}`, { method: 'DELETE' }),
   addSet: (date: string, payload: Record<string, number>) => request<WorkoutDay>(`/api/workouts/${date}/sets`, {
     method: 'POST',
     body: JSON.stringify(payload),
@@ -41,6 +63,13 @@ export const api = {
     method: 'PUT',
     body: JSON.stringify({ active_seconds: activeSeconds, break_seconds: breakSeconds }),
   }),
+  exerciseStats: (exerciseId: number, fromDate: string, toDate: string) => {
+    const params = new URLSearchParams();
+    if (fromDate) params.set('from_date', fromDate);
+    if (toDate) params.set('to_date', toDate);
+    const query = params.toString();
+    return request<ExerciseStats>(`/api/stats/exercises/${exerciseId}${query ? `?${query}` : ''}`);
+  },
   profileSummary: () => request<ProfileSummary>('/api/profile'),
   saveHeight: (heightCm: number) => request('/api/profile/height', {
     method: 'PUT',
@@ -50,4 +79,23 @@ export const api = {
     method: 'PUT',
     body: JSON.stringify({ weight_kg: weightKg }),
   }),
+  notes: () => request<NotesOverview>('/api/notes'),
+  createNoteBoard: (name: string, accessScope: NoteAccessScope) => request<{ id: number; name: string; access_scope: NoteAccessScope }>('/api/notes/boards', {
+    method: 'POST',
+    body: JSON.stringify({ name, access_scope: accessScope }),
+  }),
+  updateNoteBoard: (boardId: number, name: string, accessScope: NoteAccessScope) => request<{ id: number }>('/api/notes/boards/' + boardId, {
+    method: 'PATCH',
+    body: JSON.stringify({ name, access_scope: accessScope }),
+  }),
+  deleteNoteBoard: (boardId: number) => request(`/api/notes/boards/${boardId}`, { method: 'DELETE' }),
+  createStickyNote: (boardId: number, content: string, color: NoteColor, dueDate: string | null) => request<{ id: number }>('/api/notes/boards/' + boardId + '/notes', {
+    method: 'POST',
+    body: JSON.stringify({ content, color, due_date: dueDate }),
+  }),
+  updateStickyNote: (noteId: number, content: string, color: NoteColor, dueDate: string | null) => request<{ id: number }>('/api/notes/' + noteId, {
+    method: 'PATCH',
+    body: JSON.stringify({ content, color, due_date: dueDate }),
+  }),
+  deleteStickyNote: (noteId: number) => request(`/api/notes/${noteId}`, { method: 'DELETE' }),
 };

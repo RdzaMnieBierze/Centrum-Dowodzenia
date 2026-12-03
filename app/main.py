@@ -13,7 +13,7 @@ BASE_DIR = Path(__file__).parent
 
 DatabaseInitializer(Database()).run()
 
-app = FastAPI(title="Ruszaj się")
+app = FastAPI(title="Centrum Dowodzenia")
 app.include_router(router)
 
 FRONTEND_DIST = BASE_DIR.parent / "frontend" / "dist"

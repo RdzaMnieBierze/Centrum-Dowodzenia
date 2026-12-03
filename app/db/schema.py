@@ -1,4 +1,7 @@
+import json
+
 from .database import Database
+from app.models.dashboard_catalog import DASHBOARD_DEFAULT_ORDER
 from app.models.exercise_catalog import DEFAULT_EXERCISES
 
 

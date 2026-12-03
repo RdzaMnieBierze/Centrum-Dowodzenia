@@ -1,0 +1,18 @@
+{
+  "name": "Centrum Dowodzenia",
+  "short_name": "Centrum",
+  "description": "Domowe podaplikacje dla Antka i Julki.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#080b16",
+  "theme_color": "#080b16",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
