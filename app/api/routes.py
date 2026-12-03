@@ -309,6 +309,16 @@ def get_workout(workout_date: str, request: Request):
         handle_value_error(error)
 
 
+@router.delete("/workouts/{workout_date}")
+def delete_workout(workout_date: str, request: Request):
+    try:
+        if not workout_service.delete_workout(active_profile_id(request), workout_date):
+            raise HTTPException(status_code=404, detail="Nie znaleziono treningu dla tego dnia")
+        return {"ok": True}
+    except ValueError as error:
+        handle_value_error(error)
+
+
 @router.post("/workouts/{workout_date}/sets")
 def add_set(workout_date: str, body: AddExerciseSetRequest, request: Request):
     try:
@@ -343,3 +353,21 @@ def delete_set(set_id: int, request: Request):
     if not workout_service.delete_set(active_profile_id(request), set_id):
         raise HTTPException(status_code=404, detail="Nie znaleziono serii")
     return {"ok": True}
+
+
+@router.get("/stats/exercises/{exercise_id}")
+def exercise_stats(
+    exercise_id: int,
+    request: Request,
+    from_date: str | None = None,
+    to_date: str | None = None,
+):
+    try:
+        return statistics_service.get_exercise_stats(
+            active_profile_id(request),
+            exercise_id,
+            from_date,
+            to_date,
+        )
+    except ValueError as error:
+        handle_value_error(error)

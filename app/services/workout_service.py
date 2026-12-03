@@ -41,6 +41,15 @@ class WorkoutService:
         with self.database.connection() as db:
             return self._workout_response(db, workout_date, profile_id)
 
+    def delete_workout(self, profile_id: int, workout_date: str):
+        self._validate_training_date(workout_date)
+        with self.database.connection() as db:
+            deleted = db.execute(
+                "DELETE FROM workout_days WHERE user_id = ? AND workout_date = ?",
+                (profile_id, workout_date),
+            ).rowcount
+        return bool(deleted)
+
     def add_set(self, profile_id: int, workout_date: str, body: AddExerciseSetRequest):
         self._validate_training_date(workout_date)
         with self.database.connection() as db:

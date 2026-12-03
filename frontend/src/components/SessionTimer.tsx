@@ -11,16 +11,13 @@ type Props = {
 export function SessionTimer({ date, initialSession, onSave }: Props) {
   const [activeSeconds, setActiveSeconds] = useState(initialSession.active_seconds);
   const [breakSeconds, setBreakSeconds] = useState(initialSession.break_seconds);
-  const [mode, setMode] = useState<'stopped' | 'paused' | 'active' | 'break'>('stopped');
+  const [mode, setMode] = useState<'stopped' | 'paused' | 'active' | 'break'>(
+    initialSession.active_seconds || initialSession.break_seconds ? 'paused' : 'stopped',
+  );
   const lastSaved = useRef(0);
   const running = mode === 'active' || mode === 'break';
   const future = isFutureDate(date);
-
-  useEffect(() => {
-    setActiveSeconds(initialSession.active_seconds);
-    setBreakSeconds(initialSession.break_seconds);
-    setMode(initialSession.active_seconds || initialSession.break_seconds ? 'paused' : 'stopped');
-  }, [date, initialSession.active_seconds, initialSession.break_seconds]);
+  const totalSeconds = activeSeconds + breakSeconds;
 
   useEffect(() => {
     if (!running) return undefined;
@@ -57,7 +54,7 @@ export function SessionTimer({ date, initialSession, onSave }: Props) {
   return (
     <section className="session-card">
       <div className="session-header"><h3>Czas całego treningu</h3><span className="session-status">{future ? 'Przyszła data' : mode === 'active' ? 'Trening trwa' : mode === 'break' ? 'Przerwa' : mode === 'paused' ? 'Wstrzymany' : 'Gotowy'}</span></div>
-      <div className="session-time">{formatDuration(activeSeconds)}</div>
+      <div className="session-time">{formatDuration(totalSeconds)}</div>
       <div className="session-actions">
         <button className="session-button primary" type="button" disabled={future} onClick={() => running ? void pause() : setMode('active')}>{running ? 'Wstrzymaj' : mode === 'stopped' ? 'Start' : 'Wznów'}</button>
         <button className="session-button" type="button" disabled={future || !running} onClick={toggleBreak}>{mode === 'break' ? 'Wznów' : 'Przerwa'}</button>

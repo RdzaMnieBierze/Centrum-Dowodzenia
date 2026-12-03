@@ -4,6 +4,7 @@ import type { Exercise, WorkoutDay, WorkoutSession } from '../types';
 import { formatDayLabel, formatDuration, isFutureDate } from '../utils';
 import { Calendar } from './Calendar';
 import { ExercisePicker } from './ExercisePicker';
+import { ExerciseStats } from './ExerciseStats';
 import { SessionTimer } from './SessionTimer';
 
 type Props = {
@@ -107,6 +108,7 @@ export function WorkoutView({ date, month, calendarDays, exercises, workout, onD
   const future = isFutureDate(date);
   const selectedExercises = exercises.filter((exercise) => selectedIds.includes(exercise.id));
   const totalSets = workout.exercises.reduce((total, exercise) => total + exercise.sets.length, 0);
+  const hasWorkout = workout.completed || workout.exercises.length > 0 || workout.session.active_seconds > 0 || workout.session.break_seconds > 0;
 
   async function completeDay() {
     try {
@@ -115,6 +117,17 @@ export function WorkoutView({ date, month, calendarDays, exercises, workout, onD
       onNotice(workout.completed ? 'Odhaczenie cofnięte' : 'Dzień zaliczony');
     } catch (error) {
       onNotice(error instanceof Error ? error.message : 'Nie udało się zmienić statusu dnia', true);
+    }
+  }
+
+  async function deleteWorkout() {
+    if (!hasWorkout || future || !window.confirm('Usunąć cały trening z tego dnia razem z czasem i seriami?')) return;
+    try {
+      await api.deleteWorkout(date);
+      await onRefresh();
+      onNotice('Cały trening został usunięty');
+    } catch (error) {
+      onNotice(error instanceof Error ? error.message : 'Nie udało się usunąć całego treningu', true);
     }
   }
 
@@ -133,6 +146,7 @@ export function WorkoutView({ date, month, calendarDays, exercises, workout, onD
     <main className="layout">
       <Calendar month={month} selectedDate={date} days={calendarDays} onMonthChange={onMonthChange} onSelectDate={onDateChange} />
       <section className="panel workout-panel">
+        <div className="workout-toolbar"><span>Trening z tego dnia</span><button className="danger-button" type="button" disabled={!hasWorkout || future} onClick={() => void deleteWorkout()}>Usuń cały trening</button></div>
         <div className="panel-heading"><div><h2>{workout.completed ? 'Dzień zaliczony' : 'Plan na dziś'}</h2><div className="selected-date">{formatDayLabel(date)}</div></div></div>
         <div className="completion"><div className="completion-copy"><span className="completion-icon">✓</span><span>{workout.completed ? 'Świetna robota — dzień zaliczony' : 'Dzień jeszcze niezaliczony'}</span></div><button type="button" disabled={future} onClick={() => void completeDay()}>{workout.completed ? 'Cofnij' : 'Odhacz dzień'}</button></div>
         <SessionTimer key={date} date={date} initialSession={workout.session} onSave={async (active, breaks) => { await api.saveSession(date, active, breaks); }} />
@@ -147,6 +161,7 @@ export function WorkoutView({ date, month, calendarDays, exercises, workout, onD
           </div>) : <div className="empty">Nie ma jeszcze serii na ten dzień.</div>}
         </div>
       </section>
+      <ExerciseStats exercises={exercises} onNotice={onNotice} />
     </main>
   );
 }
