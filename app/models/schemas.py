@@ -1,4 +1,5 @@
 from pydantic import BaseModel, Field
+from typing import Literal
 
 
 class AddExerciseSetRequest(BaseModel):
@@ -28,3 +29,32 @@ class HeightRequest(BaseModel):
 
 class NewProfileRequest(BaseModel):
     username: str = Field(min_length=1, max_length=50)
+
+
+class LoginRequest(BaseModel):
+    username: str = Field(min_length=1, max_length=100)
+    password: str = Field(min_length=1, max_length=256)
+
+
+class ChangePasswordRequest(BaseModel):
+    current_password: str = Field(min_length=1, max_length=256)
+    new_password: str = Field(min_length=10, max_length=256)
+
+
+NoteAccessScope = Literal['antek', 'julka', 'shared']
+NoteColor = Literal['sun', 'peach', 'coral', 'rose', 'lavender', 'violet', 'sky', 'mint', 'lime', 'cream']
+
+
+class NoteBoardRequest(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
+    access_scope: NoteAccessScope
+
+
+class StickyNoteRequest(BaseModel):
+    content: str = Field(min_length=1, max_length=2000)
+    color: NoteColor
+    due_date: str | None = Field(default=None, max_length=10)
+
+
+class DashboardOrderRequest(BaseModel):
+    order: list[str] = Field(min_length=1, max_length=50)

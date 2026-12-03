@@ -3,16 +3,26 @@ from datetime import datetime, timezone
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import JSONResponse
 
+from app.config import settings
 from app.db.database import Database
 from app.models.schemas import (
     AddExerciseSetRequest,
+    ChangePasswordRequest,
     CompletionRequest,
+    DashboardOrderRequest,
     HeightRequest,
+    LoginRequest,
     NewProfileRequest,
+    NoteBoardRequest,
+    StickyNoteRequest,
     WeightRequest,
     WorkoutSessionRequest,
 )
 from app.services.profile_service import ProfileService
+from app.services.notes_service import NotesService
+from app.services.dashboard_service import DashboardService
+from app.services.auth_service import AuthService
+from app.services.statistics_service import ExerciseStatsService
 from app.services.user_service import UserService
 from app.services.workout_service import WorkoutService
 
@@ -22,10 +32,33 @@ database = Database()
 user_service = UserService(database)
 profile_service = ProfileService(database)
 workout_service = WorkoutService(database)
+notes_service = NotesService(database)
+dashboard_service = DashboardService(database)
+statistics_service = ExerciseStatsService(database)
+auth_service = AuthService(database)
+
+
+def authenticated_session(request: Request):
+    if not settings.auth_enabled:
+        return None
+    session = auth_service.get_session(request.cookies.get(settings.session_cookie_name))
+    if session is None:
+        raise HTTPException(status_code=401, detail="Zaloguj się, aby korzystać z aplikacji")
+    return session
 
 
 def active_profile_id(request: Request) -> int:
+    session = authenticated_session(request)
+    if session is not None:
+        return session["profile_id"]
     return user_service.get_active_profile(request)["id"]
+
+
+def active_profile(request: Request):
+    profile = user_service.get_workout_profile(active_profile_id(request))
+    if profile is None:
+        raise HTTPException(status_code=401, detail="Nie znaleziono profilu przypisanego do konta")
+    return profile
 
 
 def handle_value_error(error: ValueError):
@@ -42,23 +75,115 @@ def status(request: Request):
     }
 
 
+@router.get("/auth/session")
+def auth_session(request: Request):
+    if not settings.auth_enabled:
+        return {
+            "auth_enabled": False,
+            "authenticated": False,
+            "auth_mode": "development-no-login",
+        }
+    session = auth_service.get_session(request.cookies.get(settings.session_cookie_name))
+    return {
+        "auth_enabled": True,
+        "authenticated": session is not None,
+        "auth_mode": "session",
+        "profile": session["profile"] if session else None,
+        "expires_at": session["expires_at"] if session else None,
+    }
+
+
+@router.post("/auth/login")
+def login(body: LoginRequest):
+    if not settings.auth_enabled:
+        raise HTTPException(status_code=409, detail="Logowanie jest wyłączone w trybie developerskim")
+    session = auth_service.authenticate(body.username, body.password)
+    if session is None:
+        raise HTTPException(status_code=401, detail="Nieprawidłowa nazwa konta albo hasło")
+
+    response = JSONResponse(
+        {
+            "auth_enabled": True,
+            "authenticated": True,
+            "auth_mode": "session",
+            "profile": session["profile"],
+            "expires_at": session["expires_at"],
+        }
+    )
+    response.set_cookie(
+        settings.session_cookie_name,
+        session["token"],
+        max_age=settings.session_ttl_seconds,
+        httponly=True,
+        secure=settings.session_cookie_secure,
+        samesite=settings.session_cookie_samesite,
+        path="/",
+    )
+    return response
+
+
+@router.post("/auth/logout")
+def logout(request: Request):
+    auth_service.revoke_session(request.cookies.get(settings.session_cookie_name))
+    response = JSONResponse({"authenticated": False})
+    response.delete_cookie(settings.session_cookie_name, path="/")
+    return response
+
+
+@router.post("/auth/change-password")
+def change_password(body: ChangePasswordRequest, request: Request):
+    if not settings.auth_enabled:
+        raise HTTPException(status_code=409, detail="Logowanie jest wyłączone w trybie developerskim")
+    raw_token = request.cookies.get(settings.session_cookie_name)
+    if auth_service.get_session(raw_token) is None:
+        raise HTTPException(status_code=401, detail="Sesja wygasła. Zaloguj się ponownie")
+    try:
+        session = auth_service.change_password(raw_token, body.current_password, body.new_password)
+    except ValueError as error:
+        handle_value_error(error)
+
+    response = JSONResponse(
+        {
+            "auth_enabled": True,
+            "authenticated": True,
+            "auth_mode": "session",
+            "profile": session["profile"],
+            "expires_at": session["expires_at"],
+        }
+    )
+    response.set_cookie(
+        settings.session_cookie_name,
+        session["token"],
+        max_age=settings.session_ttl_seconds,
+        httponly=True,
+        secure=settings.session_cookie_secure,
+        samesite=settings.session_cookie_samesite,
+        path="/",
+    )
+    return response
+
+
 @router.get("/bootstrap")
 def bootstrap(request: Request):
-    profile = user_service.get_active_profile(request)
+    profile = active_profile(request)
     return {
         "profile": profile,
         "exercises": user_service.get_exercises(profile["id"]),
-        "auth_mode": "development-no-login",
+        "auth_mode": "session" if settings.auth_enabled else "development-no-login",
     }
 
 
 @router.get("/profiles")
-def profiles():
+def profiles(request: Request):
+    if settings.auth_enabled:
+        return [active_profile(request)]
     return user_service.list_workout_profiles()
 
 
 @router.post("/profiles/{profile_id}/select")
-def select_profile(profile_id: int):
+def select_profile(profile_id: int, request: Request):
+    if settings.auth_enabled and profile_id != active_profile_id(request):
+        raise HTTPException(status_code=403, detail="Konto może korzystać tylko z przypisanego profilu")
     profile = user_service.select_profile(profile_id)
     if profile is None:
         raise HTTPException(status_code=404, detail="Nie znaleziono profilu treningowego")
@@ -75,6 +200,8 @@ def select_profile(profile_id: int):
 
 @router.post("/profiles", status_code=201)
 def create_profile(body: NewProfileRequest):
+    if settings.auth_enabled:
+        raise HTTPException(status_code=403, detail="Profile może tworzyć tylko administrator")
     try:
         return user_service.create_profile(body.username)
     except ValueError as error:
@@ -83,13 +210,13 @@ def create_profile(body: NewProfileRequest):
 
 @router.get("/profile")
 def profile(request: Request):
-    selected_profile = user_service.get_active_profile(request)
+    selected_profile = active_profile(request)
     return profile_service.get_summary(selected_profile)
 
 
 @router.get("/overview")
 def overview(request: Request):
-    selected_profile = user_service.get_active_profile(request)
+    selected_profile = active_profile(request)
     return profile_service.get_summary(selected_profile)
 
 

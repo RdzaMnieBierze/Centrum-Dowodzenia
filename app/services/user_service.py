@@ -24,6 +24,18 @@ class UserService:
             ).fetchall()
         return [dict(row) for row in rows]
 
+    def get_workout_profile(self, profile_id: int):
+        with self.database.connection() as db:
+            row = db.execute(
+                """
+                SELECT id, username, created_at
+                FROM users
+                WHERE id = ? AND profile_type = 'athlete'
+                """,
+                (profile_id,),
+            ).fetchone()
+        return dict(row) if row else None
+
     def get_active_profile(self, request: Request):
         selected_id = self._cookie_profile_id(request)
         with self.database.connection() as db:
