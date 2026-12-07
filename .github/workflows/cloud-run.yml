@@ -1,0 +1,41 @@
+name: Deploy FastAPI to Cloud Run
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'app/**'
+      - 'main.py'
+      - 'requirements.txt'
+      - 'Dockerfile'
+      - '.dockerignore'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - id: auth
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ secrets.GCP_SERVICE_ACCOUNT }}
+      - id: deploy
+        uses: google-github-actions/deploy-cloudrun@v2
+        with:
+          service: centrum-dowodzenia-api
+          region: ${{ vars.GCP_REGION || 'europe-central2' }}
+          source: .
+          flags: '--min 0 --max 1 --memory 512Mi --allow-unauthenticated --service-account=${{ secrets.GCP_SERVICE_ACCOUNT }}'
+          env_vars: |
+            STORAGE_BACKEND=firestore
+            AUTH_PROVIDER=firebase
+            AUTH_ENABLED=1
+            FIREBASE_PROJECT_ID=${{ vars.FIREBASE_PROJECT_ID }}
+            FIREBASE_HOUSEHOLD_ID=${{ vars.FIREBASE_HOUSEHOLD_ID }}
+            CORS_ORIGINS=https://rdzamniebierze.github.io
