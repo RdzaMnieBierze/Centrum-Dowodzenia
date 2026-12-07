@@ -122,3 +122,13 @@ automatycznie przed załadowaniem prywatnych danych.
 Przy `AUTH_ENABLED=0` frontend nadal korzysta z lokalnego wyboru profilu. Po
 włączeniu autoryzacji ekran logowania pojawia się automatycznie przed
 załadowaniem prywatnych danych.
+
+## Wdrożenie produkcyjne
+
+Docelowy hosting został przeniesiony z Oracle na GitHub Pages + Firebase
+Authentication/Firestore + Cloud Run. Instrukcja, migrator SQLite oraz opis
+zmiennych środowiskowych znajdują się w [FIREBASE_DEPLOYMENT.md](FIREBASE_DEPLOYMENT.md).
+
+W trybie produkcyjnym ustaw `STORAGE_BACKEND=firestore` i `AUTH_PROVIDER=firebase`.
+Cloud Run nie korzysta z `workouts.sqlite3`; Firestore jest wtedy jedynym
+źródłem prawdy.

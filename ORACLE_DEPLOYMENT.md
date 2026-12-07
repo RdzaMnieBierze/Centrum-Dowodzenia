@@ -1,3 +1,8 @@
+# ARCHIVED — superseded by `FIREBASE_DEPLOYMENT.md`
+
+Issue #9 zmieniło decyzję architektoniczną. Ten dokument opisuje poprzedni,
+nieużywany wariant Oracle VM i nie jest instrukcją produkcyjnego wdrożenia.
+
 # Hosting Centrum Dowodzenia na Oracle Cloud Free Tier
 
 Instrukcja wdrożenia obecnej aplikacji `Centrum Dowodzenia` na Oracle Cloud:
@@ -22,7 +27,6 @@ FastAPI :8000 tylko lokalnie
         ↓
 React frontend + SQLite
 ```
-
 ## 0. Ważne informacje
 
 Oracle Free Tier zawiera darmową warstwę Always Free bez terminu końcowego oraz tymczasowy trial z kredytami ważnymi przez 30 dni.
