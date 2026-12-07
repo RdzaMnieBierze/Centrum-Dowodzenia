@@ -1,14 +1,10 @@
 import { getApps, initializeApp } from 'firebase/app';
 import {
-  EmailAuthProvider,
   GoogleAuthProvider,
   getAuth,
   onIdTokenChanged,
-  reauthenticateWithCredential,
-  signInWithEmailAndPassword,
   signInWithPopup,
   signOut,
-  updatePassword,
   type Auth,
   type User,
 } from 'firebase/auth';
@@ -41,11 +37,6 @@ export function watchIdToken(callback: (user: User | null) => void): Unsubscribe
   return onIdTokenChanged(firebaseAuth, callback);
 }
 
-export async function signInWithFirebase(email: string, password: string) {
-  if (!firebaseAuth) throw new Error('Firebase Authentication nie jest skonfigurowane');
-  return signInWithEmailAndPassword(firebaseAuth, email, password);
-}
-
 export async function signInWithGoogle() {
   if (!firebaseAuth) throw new Error('Firebase Authentication nie jest skonfigurowane');
   const provider = new GoogleAuthProvider();
@@ -55,16 +46,6 @@ export async function signInWithGoogle() {
 
 export async function signOutFromFirebase() {
   if (firebaseAuth) await signOut(firebaseAuth);
-}
-
-export async function changeFirebasePassword(currentPassword: string, newPassword: string) {
-  if (!firebaseAuth?.currentUser?.email) throw new Error('Sesja Firebase wygasła. Zaloguj się ponownie');
-  const user = firebaseAuth.currentUser;
-  const email = user.email;
-  if (!email) throw new Error('Konto Firebase nie ma adresu e-mail');
-  const credential = EmailAuthProvider.credential(email, currentPassword);
-  await reauthenticateWithCredential(user, credential);
-  await updatePassword(user, newPassword);
 }
 
 export function subscribeToProfileSync(profileId: string | number, callback: () => void): Unsubscribe {

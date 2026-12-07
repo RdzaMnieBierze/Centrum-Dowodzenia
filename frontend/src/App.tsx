@@ -3,14 +3,10 @@ import { api, setAccessToken } from './api';
 import { CustomizableDashboardView } from './components/CustomizableDashboardView';
 import { LoginView } from './components/LoginView';
 import { NotesView } from './components/NotesView';
-import { PasswordDialog } from './components/PasswordDialog';
 import { ProfileView } from './components/ProfileView';
 import { WorkoutView } from './components/WorkoutView';
 import {
-  changeFirebasePassword,
-  firebaseAuth,
   firebaseEnabled,
-  signInWithFirebase,
   signInWithGoogle,
   signOutFromFirebase,
   subscribeToProfileSync,
@@ -25,7 +21,6 @@ export default function App() {
   const today = toIso(new Date());
   const [view, setView] = useState<View>('dashboard');
   const [authSession, setAuthSession] = useState<AuthSession | null>(null);
-  const [passwordDialogOpen, setPasswordDialogOpen] = useState(false);
   const [profileReturnView, setProfileReturnView] = useState<Exclude<View, 'profile'>>('dashboard');
   const [profiles, setProfiles] = useState<Profile[]>([]);
   const [activeProfile, setActiveProfile] = useState<Profile | null>(null);
@@ -133,14 +128,6 @@ export default function App() {
     ]).catch((error) => showNotice(error instanceof Error ? error.message : 'Nie udało się odświeżyć danych', true));
   }, [activeProfile, loadCalendar, loadProfileSummary, loadWorkout, month, realtimeVersion, selectedDate, showNotice, view]);
 
-  async function login(username: string, password: string) {
-    if (firebaseEnabled) {
-      await signInWithFirebase(username, password);
-      return;
-    }
-    setAuthSession(await api.login(username, password));
-  }
-
   async function logout() {
     try {
       if (firebaseEnabled) {
@@ -161,18 +148,6 @@ export default function App() {
     } catch (error) {
       showNotice(error instanceof Error ? error.message : 'Nie udało się wylogować', true);
     }
-  }
-
-  async function changePassword(currentPassword: string, newPassword: string) {
-    if (firebaseEnabled) {
-      await changeFirebasePassword(currentPassword, newPassword);
-      setAccessToken(firebaseAuth ? await firebaseAuth.currentUser?.getIdToken(true) ?? null : null);
-      setAuthSession(await api.authSession());
-    } else {
-      setAuthSession(await api.changePassword(currentPassword, newPassword));
-    }
-    setPasswordDialogOpen(false);
-    showNotice('Hasło zostało zmienione');
   }
 
   async function changeProfile(profileId: number) {
@@ -226,7 +201,7 @@ export default function App() {
   }
 
   if (authSession?.auth_enabled && !authSession.authenticated) {
-    return <LoginView onSubmit={login} onGoogleSignIn={firebaseEnabled ? signInWithGoogle : undefined} firebaseMode={firebaseEnabled} />;
+    return <LoginView onGoogleSignIn={signInWithGoogle} />;
   }
 
   if (!authSession || !activeProfile) {
@@ -255,11 +230,10 @@ export default function App() {
       <section className="hero"><div><p className="eyebrow">{view === 'dashboard' ? 'Twoje centrum' : view === 'profile' ? 'Mój profil' : 'Podaplikacja'}</p><h1>{view === 'dashboard' ? 'Wszystko pod ręką.' : view === 'profile' ? 'Twój profil.' : view === 'notes' ? 'Myśli na widoku.' : <>Małe kroki.<br />Równe tempo.</>}</h1></div><p className="hero-copy">{view === 'dashboard' ? 'Jedno miejsce na treningi, notatki, zakupy i codzienne sprawy.' : view === 'profile' ? 'Zobacz aktywność i dbaj o swoje dane.' : view === 'notes' ? 'Porządkuj codzienne sprawy na kolorowych tablicach.' : 'Zapisuj serie, odhaczaj aktywne dni i buduj regularność bez zbędnych komplikacji.'}</p></section>
 
       {view === 'dashboard' && (dashboardPreferences ? <CustomizableDashboardView apps={dashboardPreferences.apps} onOrderChange={(order) => void saveDashboardOrder(order)} onOpenWorkout={() => setView('workout')} onOpenNotes={() => setView('notes')} /> : <div className="loading-screen section-loading">Ładowanie Centrum Dowodzenia…</div>)}
-      {view === 'profile' && (profileSummary ? <ProfileView summary={profileSummary} authEnabled={authSession.auth_enabled} onSaved={loadProfileSummary} onNotice={showNotice} onOpenPasswordDialog={() => setPasswordDialogOpen(true)} onLogout={() => void logout()} /> : <div className="loading-screen section-loading">Ładowanie profilu…</div>)}
+      {view === 'profile' && (profileSummary ? <ProfileView summary={profileSummary} authEnabled={authSession.auth_enabled} onSaved={loadProfileSummary} onNotice={showNotice} onLogout={() => void logout()} /> : <div className="loading-screen section-loading">Ładowanie profilu…</div>)}
       {view === 'workout' && (workout ? <WorkoutView date={selectedDate} month={month} calendarDays={calendarDays} exercises={exercises} workout={workout} onDateChange={selectDate} onMonthChange={changeMonth} onRefresh={refresh} onExerciseCreated={(exercise) => setExercises((current) => [...current, exercise])} onNotice={showNotice} /> : <div className="loading-screen section-loading">Ładowanie treningu…</div>)}
       {view === 'notes' && <NotesView profileId={activeProfile.id} profileUsername={activeProfile.username} onNotice={showNotice} refreshToken={realtimeVersion} />}
       {notice && <div className={`toast show${notice.error ? ' error' : ''}`}>{notice.message}</div>}
-      {passwordDialogOpen && <PasswordDialog onClose={() => setPasswordDialogOpen(false)} onSubmit={changePassword} />}
     </div>
   );
 }

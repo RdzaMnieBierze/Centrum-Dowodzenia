@@ -1,10 +1,7 @@
-import { FormEvent, useState } from 'react';
-import { PasswordInput } from './PasswordInput';
+import { useState } from 'react';
 
 type Props = {
-  onSubmit: (username: string, password: string) => Promise<void>;
-  onGoogleSignIn?: () => Promise<unknown>;
-  firebaseMode?: boolean;
+  onGoogleSignIn: () => Promise<unknown>;
 };
 
 function authErrorMessage(error: unknown) {
@@ -20,36 +17,18 @@ function authErrorMessage(error: unknown) {
   return messages[code] ?? (error instanceof Error ? `${error.message}${code ? ` (${code})` : ''}` : 'Nie udało się zalogować');
 }
 
-export function LoginView({ onSubmit, onGoogleSignIn, firebaseMode = false }: Props) {
-  const [username, setUsername] = useState('');
-  const [password, setPassword] = useState('');
+export function LoginView({ onGoogleSignIn }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [isGoogleSubmitting, setIsGoogleSubmitting] = useState(false);
-
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  async function signInGoogle() {
     setError(null);
     setIsSubmitting(true);
-    try {
-      await onSubmit(username.trim(), password);
-    } catch (submitError) {
-      setError(authErrorMessage(submitError));
-    } finally {
-      setIsSubmitting(false);
-    }
-  }
-
-  async function signInGoogle() {
-    if (!onGoogleSignIn) return;
-    setError(null);
-    setIsGoogleSubmitting(true);
     try {
       await onGoogleSignIn();
     } catch (submitError) {
       setError(authErrorMessage(submitError));
     } finally {
-      setIsGoogleSubmitting(false);
+      setIsSubmitting(false);
     }
   }
 
@@ -64,43 +43,13 @@ export function LoginView({ onSubmit, onGoogleSignIn, firebaseMode = false }: Pr
           <h1 id="login-title">Witaj z powrotem.</h1>
           <p>Zaloguj się, żeby wrócić do swoich treningów, notatek i codziennych spraw.</p>
         </div>
-        <form className="login-form" onSubmit={(event) => void submit(event)}>
-          <label>
-            <span>{firebaseMode ? 'E-mail' : 'Nazwa konta'}</span>
-            <input
-              value={username}
-              onChange={(event) => setUsername(event.target.value)}
-              autoComplete="username"
-              autoCapitalize="none"
-              autoFocus
-              required
-              placeholder={firebaseMode ? 'np. antek@example.com' : 'np. antek'}
-            />
-          </label>
-          <label>
-            <span>Hasło</span>
-            <PasswordInput
-              value={password}
-              onChange={setPassword}
-              autoComplete="current-password"
-              required
-              placeholder="Wpisz swoje hasło"
-            />
-          </label>
+        <div className="login-form">
           {error && <p className="login-error" role="alert">{error}</p>}
-          <button className="login-submit" type="submit" disabled={isSubmitting}>
-            {isSubmitting ? 'Logowanie…' : 'Zaloguj się'}
+          <button className="login-google" type="button" onClick={() => void signInGoogle()} disabled={isSubmitting}>
+            {isSubmitting ? 'Łączenie z Google…' : 'Kontynuuj z Google'}
           </button>
-          {firebaseMode && onGoogleSignIn && (
-            <>
-              <div className="login-divider"><span>albo</span></div>
-              <button className="login-google" type="button" onClick={() => void signInGoogle()} disabled={isSubmitting || isGoogleSubmitting}>
-                {isGoogleSubmitting ? 'Łączenie z Google…' : 'Kontynuuj z Google'}
-              </button>
-            </>
-          )}
-        </form>
-        <p className="login-note">Konta są tworzone administracyjnie. Nie ma publicznej rejestracji.</p>
+        </div>
+        <p className="login-note">Dostęp jest przyznawany administracyjnie. Logowanie odbywa się wyłącznie przez Google.</p>
       </section>
     </main>
   );

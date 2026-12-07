@@ -29,6 +29,10 @@ class FirebaseAuthService:
             logger.warning("Rejected invalid Firebase ID token")
             return None
 
+        if not self.is_google_token(decoded):
+            logger.warning("Rejected Firebase token from a non-Google provider")
+            return None
+
         uid = str(decoded.get("uid", ""))
         member_snapshot = self.firebase.member(uid).get()
         if not member_snapshot.exists:
@@ -54,6 +58,11 @@ class FirebaseAuthService:
             "expires_at": self._expiry(decoded.get("exp")),
             "auth_mode": "firebase",
         }
+
+    @staticmethod
+    def is_google_token(decoded) -> bool:
+        firebase_claims = decoded.get("firebase")
+        return isinstance(firebase_claims, dict) and firebase_claims.get("sign_in_provider") == "google.com"
 
     @staticmethod
     def _expiry(value):
