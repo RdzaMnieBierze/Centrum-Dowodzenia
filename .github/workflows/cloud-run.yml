@@ -9,6 +9,7 @@ on:
       - 'requirements.txt'
       - 'Dockerfile'
       - '.dockerignore'
+      - '.github/workflows/cloud-run.yml'
   workflow_dispatch:
 
 permissions:
