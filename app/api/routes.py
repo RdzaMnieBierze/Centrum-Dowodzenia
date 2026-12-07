@@ -13,6 +13,7 @@ from app.models.schemas import (
     DashboardOrderRequest,
     HeightRequest,
     LoginRequest,
+    NewExerciseRequest,
     NewProfileRequest,
     NoteBoardRequest,
     StickyNoteRequest,
@@ -198,6 +199,14 @@ def bootstrap(request: Request):
         "exercises": user_service.get_exercises(profile["id"]),
         "auth_mode": "session" if settings.auth_enabled else "development-no-login",
     }
+
+
+@router.post("/exercises", status_code=201)
+def create_exercise(body: NewExerciseRequest, request: Request):
+    try:
+        return user_service.create_exercise(active_profile_id(request), body.name, body.tracking_type)
+    except ValueError as error:
+        handle_value_error(error)
 
 
 @router.get("/profiles")

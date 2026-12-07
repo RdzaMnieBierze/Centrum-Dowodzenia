@@ -3,6 +3,7 @@ import { api } from '../api';
 import type { EntityId, Exercise, WorkoutDay, WorkoutSession } from '../types';
 import { formatDayLabel, formatDuration, isFutureDate } from '../utils';
 import { Calendar } from './Calendar';
+import { ExerciseManager } from './ExerciseManager';
 import { ExercisePicker } from './ExercisePicker';
 import { ExerciseStats } from './ExerciseStats';
 import { SessionTimer } from './SessionTimer';
@@ -16,6 +17,7 @@ type Props = {
   onDateChange: (date: string) => void;
   onMonthChange: (offset: number) => void;
   onRefresh: () => Promise<void>;
+  onExerciseCreated: (exercise: Exercise) => void;
   onNotice: (message: string, error?: boolean) => void;
 };
 
@@ -103,7 +105,7 @@ function ExerciseCard({ exercise, date, disabled, onSaved, onNotice }: {
   );
 }
 
-export function WorkoutView({ date, month, calendarDays, exercises, workout, onDateChange, onMonthChange, onRefresh, onNotice }: Props) {
+export function WorkoutView({ date, month, calendarDays, exercises, workout, onDateChange, onMonthChange, onRefresh, onExerciseCreated, onNotice }: Props) {
   const [selectedIds, setSelectedIds] = useState<EntityId[]>([]);
   const future = isFutureDate(date);
   const selectedExercises = exercises.filter((exercise) => selectedIds.includes(exercise.id));
@@ -162,6 +164,7 @@ export function WorkoutView({ date, month, calendarDays, exercises, workout, onD
         </div>
       </section>
       <ExerciseStats exercises={exercises} onNotice={onNotice} />
+      <ExerciseManager onCreated={onExerciseCreated} onNotice={onNotice} />
     </main>
   );
 }

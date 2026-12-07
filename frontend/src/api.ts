@@ -9,6 +9,7 @@ import type {
   NotesOverview,
   Profile,
   ProfileSummary,
+  TrackingType,
   WorkoutDay,
   EntityId,
 } from './types';
@@ -49,6 +50,10 @@ export const api = {
   logout: () => request<{ authenticated: false }>('/api/auth/logout', { method: 'POST' }),
   profiles: () => request<Profile[]>('/api/profiles'),
   bootstrap: () => request<{ profile: Profile; exercises: Exercise[] }>('/api/bootstrap'),
+  createExercise: (name: string, trackingType: TrackingType) => request<Exercise>('/api/exercises', {
+    method: 'POST',
+    body: JSON.stringify({ name, tracking_type: trackingType }),
+  }),
   dashboardPreferences: () => request<DashboardPreferences>('/api/dashboard/preferences'),
   saveDashboardOrder: (order: string[]) => request<DashboardPreferences>('/api/dashboard/preferences/order', {
     method: 'PUT',

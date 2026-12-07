@@ -282,6 +282,12 @@ button.app-card { width: 100%; font: inherit; }
   .danger-button { width: 100%; }
 }
 .stats-panel { grid-column: 1 / -1; padding: 26px; }
+.collapsible-panel { overflow: hidden; }
+.collapsible-summary { display: flex; justify-content: space-between; align-items: start; gap: 12px; cursor: pointer; list-style: none; }
+.collapsible-summary::-webkit-details-marker { display: none; }
+.collapsible-summary::after { content: '+'; display: grid; width: 30px; height: 30px; flex: 0 0 30px; place-items: center; border: 1px solid var(--line); border-radius: 9px; color: var(--mint); background: rgba(255,255,255,.05); font-size: 1.15rem; line-height: 1; }
+.collapsible-panel[open] > .collapsible-summary::after { content: '−'; }
+.collapsible-summary:focus-visible { outline: 2px solid var(--mint); outline-offset: 4px; }
 .stats-heading, .stats-history-heading, .stats-chart-title { display: flex; justify-content: space-between; align-items: start; gap: 12px; }
 .stats-heading { margin-bottom: 20px; }
 .stats-heading .eyebrow { margin-bottom: 7px; }
@@ -314,12 +320,24 @@ button.app-card { width: 100%; font: inherit; }
 .stats-history-row strong { color: #fff; font-weight: 750; }
 .stats-history-row span:last-child { color: var(--mint); text-align: right; }
 .stats-no-history { margin-top: 8px; }
+.exercise-manager-panel { grid-column: 1 / -1; padding: 0; }
+.manager-summary { align-items: center; padding: 26px; }
+.exercise-manager-form { display: grid; grid-template-columns: minmax(220px, 1fr) minmax(220px, 1fr) auto; gap: 10px; align-items: end; padding: 0 26px 26px; }
+.exercise-manager-form label { display: grid; gap: 5px; }
+.exercise-manager-form label span { color: #858aa5; font-size: .68rem; font-weight: 750; }
+.exercise-manager-form input, .exercise-manager-form select { width: 100%; min-width: 0; padding: 10px; border: 1px solid var(--line); border-radius: 10px; outline: 0; color: #fff; background: rgba(0,0,0,.2); }
+.exercise-manager-form input:focus, .exercise-manager-form select:focus { border-color: var(--purple); }
 @media (max-width: 760px) {
   .stats-filters { grid-template-columns: 1fr 1fr; }
   .stats-filters label:first-child, .stats-filter-button { grid-column: 1 / -1; }
+  .exercise-manager-form { grid-template-columns: 1fr 1fr; }
+  .exercise-manager-form button { grid-column: 1 / -1; }
 }
 @media (max-width: 520px) {
   .stats-panel { padding: 18px; }
+  .manager-summary { padding: 18px; }
+  .exercise-manager-form { grid-template-columns: 1fr; padding: 0 18px 18px; }
+  .exercise-manager-form button { grid-column: auto; }
   .stats-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .stats-history-row { grid-template-columns: 1fr auto; }
   .stats-history-row span:last-child { grid-column: 1 / -1; text-align: left; }

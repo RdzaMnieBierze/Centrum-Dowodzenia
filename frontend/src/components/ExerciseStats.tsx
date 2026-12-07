@@ -83,18 +83,26 @@ export function ExerciseStats({ exercises, onNotice }: Props) {
   }
 
   if (!exercises.length) {
-    return <section className="panel stats-panel"><div className="empty">Brak ćwiczeń do pokazania statystyk.</div></section>;
+    return (
+      <details className="panel stats-panel collapsible-panel">
+        <summary className="stats-heading collapsible-summary">
+          <div><p className="eyebrow">Historia i progres</p><h2>Statystyki ćwiczeń</h2></div>
+          <span className="stats-caption">brak danych</span>
+        </summary>
+        <div className="empty">Brak ćwiczeń do pokazania statystyk.</div>
+      </details>
+    );
   }
 
   const visiblePoints = stats?.points.slice(-20) ?? [];
   const maxPoint = Math.max(...visiblePoints.map((point) => point.value), 1);
 
   return (
-    <section className="panel stats-panel">
-      <div className="stats-heading">
+    <details className="panel stats-panel collapsible-panel">
+      <summary className="stats-heading collapsible-summary">
         <div><p className="eyebrow">Historia i progres</p><h2>Statystyki ćwiczeń</h2></div>
         <span className="stats-caption">{stats?.metric_label ?? 'Wybierz ćwiczenie'}</span>
-      </div>
+      </summary>
       <form className="stats-filters" onSubmit={submit}>
         <label><span>Ćwiczenie</span><select value={String(selectedId)} onChange={(event) => setSelectedId(exercises.find((exercise) => String(exercise.id) === event.target.value)?.id ?? '')}>{exercises.map((exercise) => <option value={String(exercise.id)} key={String(exercise.id)}>{exercise.name}</option>)}</select></label>
         <label><span>Od</span><input type="date" value={fromDate} onChange={(event) => setFromDate(event.target.value)} /></label>
@@ -115,6 +123,6 @@ export function ExerciseStats({ exercises, onNotice }: Props) {
           {stats.entries.length ? <div className="stats-history-list">{stats.entries.slice().reverse().map((entry) => <div className="stats-history-row" key={`${entry.date}-${entry.set_number}`}><span>{formatDate(entry.date)}</span><strong>Seria {entry.set_number}</strong><span>{formatEntry(entry, stats.tracking_type)}</span></div>)}</div> : <div className="empty">Brak zapisanych serii.</div>}
         </div>
       </>}
-    </section>
+    </details>
   );
 }

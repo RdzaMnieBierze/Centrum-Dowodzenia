@@ -2,6 +2,14 @@ from pydantic import BaseModel, Field
 from typing import Literal
 
 
+ExerciseTrackingType = Literal['reps', 'duration', 'distance_duration', 'weighted_reps']
+
+
+class NewExerciseRequest(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
+    tracking_type: ExerciseTrackingType
+
+
 class AddExerciseSetRequest(BaseModel):
     exercise_id: str | int
     repetitions: int | None = Field(default=None, ge=0, le=10000)

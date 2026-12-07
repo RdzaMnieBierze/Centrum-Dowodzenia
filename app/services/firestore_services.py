@@ -5,7 +5,7 @@ from uuid import uuid4
 
 from app.firebase import FirebaseContext, as_iso
 from app.models.dashboard_catalog import DASHBOARD_APPS, DASHBOARD_DEFAULT_ORDER
-from app.models.exercise_catalog import DEFAULT_EXERCISES
+from app.models.exercise_catalog import DEFAULT_EXERCISES, TRACKING_TYPES
 from app.models.schemas import AddExerciseSetRequest, NoteBoardRequest, StickyNoteRequest
 from app.services.dashboard_service import DashboardService
 from app.services.statistics_service import ExerciseStatsService
@@ -58,6 +58,32 @@ class FirestoreUserService:
             })
         rows.sort(key=lambda item: (item["sort_order"], str(item["id"])))
         return [{key: value for key, value in row.items() if key != "sort_order"} for row in rows]
+
+    def create_exercise(self, profile_id: str | int, name: str, tracking_type: str):
+        name = name.strip()
+        if not name:
+            raise ValueError("Nazwa ćwiczenia nie może być pusta")
+        if tracking_type not in TRACKING_TYPES:
+            raise ValueError("Nieprawidłowy rodzaj ćwiczenia")
+        if self.get_workout_profile(profile_id) is None:
+            raise ValueError("Nie znaleziono aktywnego profilu")
+        if any(exercise["name"].casefold() == name.casefold() for exercise in self.get_exercises(profile_id)):
+            raise ValueError("Takie ćwiczenie już istnieje")
+
+        sort_orders = [
+            int((snapshot.to_dict() or {}).get("sort_order", 0))
+            for snapshot in self.firebase.exercises(profile_id).stream()
+        ]
+        exercise_id = uuid4().hex
+        self.firebase.exercises(profile_id).document(exercise_id).set({
+            "id": exercise_id,
+            "name": name,
+            "tracking_type": tracking_type,
+            "sort_order": max(sort_orders, default=0) + 1,
+            "created_at": _now(),
+        })
+        self.firebase.touch(profile_id, ["exercises"])
+        return {"id": exercise_id, "name": name, "tracking_type": tracking_type}
 
     def select_profile(self, profile_id: str | int):
         return self.get_workout_profile(profile_id)

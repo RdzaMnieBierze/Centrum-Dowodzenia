@@ -15,3 +15,5 @@ DEFAULT_EXERCISES = (
     ("Martwy ciąg", "weighted_reps", 14),
     ("Wiosłowanie hantlem", "weighted_reps", 15),
 )
+
+TRACKING_TYPES = frozenset({"reps", "duration", "distance_duration", "weighted_reps"})
