@@ -209,8 +209,10 @@ button.app-card { width: 100%; font: inherit; }
 .profile-input { width: 100%; min-width: 0; padding: 10px; border: 1px solid var(--line); border-radius: 10px; outline: 0; color: #fff; background: rgba(0,0,0,.2); }
 .profile-save { padding: 0 12px; border: 0; border-radius: 10px; color: #10251f; background: var(--mint); font-size: .75rem; font-weight: 850; }
 .weight-history { display: grid; gap: 6px; max-height: 170px; margin-top: 13px; overflow-y: auto; }
-.weight-entry { display: flex; justify-content: space-between; padding: 8px 10px; border-radius: 9px; color: #cbd0e4; background: rgba(0,0,0,.18); font-size: .74rem; }
+.weight-entry { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 9px; color: #cbd0e4; background: rgba(0,0,0,.18); font-size: .74rem; }
 .weight-entry strong { color: #fff; }
+.weight-delete { margin-left: auto; padding: 3px 7px; border: 1px solid rgba(255,255,255,.12); border-radius: 7px; color: #bfc3d8; background: transparent; font-size: .65rem; }
+.weight-delete:disabled { opacity: .5; }
 .weight-chart-card { margin-top: 14px; }
 .weight-chart-wrap { width: 100%; overflow-x: auto; }
 .weight-chart { display: block; width: 100%; min-width: 520px; height: auto; margin-top: 8px; overflow: visible; }

@@ -59,6 +59,15 @@ class ProfileService:
             )
         return {"date": measurement_date, "weight_kg": weight_kg}
 
+    def delete_weight(self, profile_id: int, measurement_date: str):
+        self._validate_not_future(measurement_date)
+        with self.database.connection() as db:
+            result = db.execute(
+                "DELETE FROM weight_entries WHERE user_id = ? AND measurement_date = ?",
+                (profile_id, measurement_date),
+            )
+        return result.rowcount > 0
+
     def save_height(self, profile_id: int, height_cm: float):
         with self.database.connection() as db:
             db.execute(

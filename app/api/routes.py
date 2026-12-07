@@ -334,6 +334,16 @@ def save_weight(measurement_date: str, body: WeightRequest, request: Request):
         handle_value_error(error)
 
 
+@router.delete("/profile/weight/{measurement_date}")
+def delete_weight(measurement_date: str, request: Request):
+    try:
+        if not profile_service.delete_weight(active_profile_id(request), measurement_date):
+            raise HTTPException(status_code=404, detail="Nie znaleziono pomiaru wagi")
+        return {"ok": True}
+    except ValueError as error:
+        handle_value_error(error)
+
+
 @router.put("/profile/height")
 def save_height(body: HeightRequest, request: Request):
     return profile_service.save_height(active_profile_id(request), body.height_cm)

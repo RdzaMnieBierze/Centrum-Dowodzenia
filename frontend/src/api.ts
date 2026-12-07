@@ -87,6 +87,7 @@ export const api = {
     method: 'PUT',
     body: JSON.stringify({ weight_kg: weightKg }),
   }),
+  deleteWeight: (date: string) => request(`/api/profile/weight/${date}`, { method: 'DELETE' }),
   notes: () => request<NotesOverview>('/api/notes'),
   createNoteBoard: (name: string, accessScope: NoteAccessScope) => request<{ id: EntityId; name: string; access_scope: NoteAccessScope }>('/api/notes/boards', {
     method: 'POST',

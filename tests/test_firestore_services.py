@@ -5,7 +5,7 @@ from unittest.mock import patch
 
 from app.config import Settings
 from app.firebase import as_iso
-from app.services.firestore_services import FirestoreDashboardService, FirestoreNotesService
+from app.services.firestore_services import FirestoreDashboardService, FirestoreNotesService, FirestoreProfileService
 
 
 class _Snapshot:
@@ -21,6 +21,8 @@ class _Snapshot:
 class _Reference:
     def __init__(self):
         self.saved = None
+        self.exists = False
+        self.deleted = False
 
     def collection(self, _name):
         return self
@@ -29,16 +31,22 @@ class _Reference:
         return self
 
     def get(self):
-        return _Snapshot(exists=False)
+        return _Snapshot(exists=self.exists)
 
     def set(self, data, merge=False):
         self.saved = (data, merge)
+
+    def delete(self):
+        self.deleted = True
 
 
 class _Firebase:
     def __init__(self):
         self.household = _Reference()
         self.touched = []
+
+    def profile(self, _profile_id):
+        return self.household
 
     def touch(self, profile_id, resources, updated_by=None):
         self.touched.append((profile_id, resources, updated_by))
@@ -76,6 +84,15 @@ class FirestoreFoundationTests(unittest.TestCase):
     def test_firestore_timestamp_is_serialized_for_api_responses(self):
         timestamp = datetime(2026, 12, 7, 12, 0, tzinfo=timezone.utc)
         self.assertEqual(as_iso(timestamp), "2026-12-07T12:00:00+00:00")
+
+    def test_firestore_weight_delete_removes_existing_measurement(self):
+        firebase = _Firebase()
+        firebase.household.exists = True
+        service = FirestoreProfileService(firebase)
+
+        self.assertTrue(service.delete_weight("2", "2026-01-15"))
+        self.assertTrue(firebase.household.deleted)
+        self.assertEqual(firebase.touched[0][:2], ("2", ["profile"]))
 
 
 if __name__ == "__main__":

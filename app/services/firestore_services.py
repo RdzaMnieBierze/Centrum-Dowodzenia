@@ -306,6 +306,15 @@ class FirestoreProfileService:
         self.firebase.touch(profile_id, ["profile"])
         return {"date": measurement_date, "weight_kg": weight_kg}
 
+    def delete_weight(self, profile_id: str | int, measurement_date: str):
+        self._validate_not_future(measurement_date)
+        reference = self.firebase.profile(profile_id).collection("weights").document(measurement_date)
+        if not reference.get().exists:
+            return False
+        reference.delete()
+        self.firebase.touch(profile_id, ["profile"])
+        return True
+
     def save_height(self, profile_id: str | int, height_cm: float):
         self.firebase.profile(profile_id).set({"height_cm": height_cm, "updated_at": _now()}, merge=True)
         self.firebase.touch(profile_id, ["profile"])
