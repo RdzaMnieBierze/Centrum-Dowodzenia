@@ -3,7 +3,7 @@ from typing import Literal
 
 
 class AddExerciseSetRequest(BaseModel):
-    exercise_id: int
+    exercise_id: str | int
     repetitions: int | None = Field(default=None, ge=0, le=10000)
     weight_kg: float | None = Field(default=None, ge=0, le=1000)
     distance_km: float | None = Field(default=None, ge=0, le=10000)

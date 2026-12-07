@@ -1,0 +1,21 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isMember(householdId) {
+      return request.auth != null
+        && exists(/databases/$(database)/documents/households/$(householdId)/members/$(request.auth.uid));
+    }
+
+    // The first frontend version reads application data through FastAPI.
+    // It only needs this marker to invalidate its local view through onSnapshot.
+    match /households/{householdId}/sync/{profileId} {
+      allow read: if isMember(householdId);
+      allow write: if false;
+    }
+
+    match /households/{householdId}/{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

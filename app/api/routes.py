@@ -5,6 +5,7 @@ from fastapi.responses import JSONResponse
 
 from app.config import settings
 from app.db.database import Database
+from app.firebase import FirebaseContext
 from app.models.schemas import (
     AddExerciseSetRequest,
     ChangePasswordRequest,
@@ -25,29 +26,49 @@ from app.services.auth_service import AuthService
 from app.services.statistics_service import ExerciseStatsService
 from app.services.user_service import UserService
 from app.services.workout_service import WorkoutService
+from app.services.firestore_services import (
+    FirestoreDashboardService,
+    FirestoreExerciseStatsService,
+    FirestoreNotesService,
+    FirestoreProfileService,
+    FirestoreUserService,
+    FirestoreWorkoutService,
+)
+from app.services.firebase_auth_service import FirebaseAuthService
 
 
 router = APIRouter(prefix="/api")
-database = Database()
-user_service = UserService(database)
-profile_service = ProfileService(database)
-workout_service = WorkoutService(database)
-notes_service = NotesService(database)
-dashboard_service = DashboardService(database)
-statistics_service = ExerciseStatsService(database)
-auth_service = AuthService(database)
+is_firestore = settings.storage_backend == "firestore"
+if is_firestore:
+    firebase_context = FirebaseContext()
+    user_service = FirestoreUserService(firebase_context)
+    profile_service = FirestoreProfileService(firebase_context)
+    workout_service = FirestoreWorkoutService(firebase_context, user_service)
+    notes_service = FirestoreNotesService(firebase_context, user_service)
+    dashboard_service = FirestoreDashboardService(firebase_context)
+    statistics_service = FirestoreExerciseStatsService(firebase_context, user_service)
+    auth_service = FirebaseAuthService(firebase_context)
+else:
+    database = Database()
+    user_service = UserService(database)
+    profile_service = ProfileService(database)
+    workout_service = WorkoutService(database)
+    notes_service = NotesService(database)
+    dashboard_service = DashboardService(database)
+    statistics_service = ExerciseStatsService(database)
+    auth_service = AuthService(database)
 
 
 def authenticated_session(request: Request):
     if not settings.auth_enabled:
         return None
-    session = auth_service.get_session(request.cookies.get(settings.session_cookie_name))
+    session = auth_service.get_session(request) if is_firestore else auth_service.get_session(request.cookies.get(settings.session_cookie_name))
     if session is None:
         raise HTTPException(status_code=401, detail="Zaloguj się, aby korzystać z aplikacji")
     return session
 
 
-def active_profile_id(request: Request) -> int:
+def active_profile_id(request: Request) -> str | int:
     session = authenticated_session(request)
     if session is not None:
         return session["profile_id"]
@@ -83,11 +104,11 @@ def auth_session(request: Request):
             "authenticated": False,
             "auth_mode": "development-no-login",
         }
-    session = auth_service.get_session(request.cookies.get(settings.session_cookie_name))
+    session = auth_service.get_session(request) if is_firestore else auth_service.get_session(request.cookies.get(settings.session_cookie_name))
     return {
         "auth_enabled": True,
         "authenticated": session is not None,
-        "auth_mode": "session",
+        "auth_mode": "firebase" if is_firestore else "session",
         "profile": session["profile"] if session else None,
         "expires_at": session["expires_at"] if session else None,
     }
@@ -97,6 +118,8 @@ def auth_session(request: Request):
 def login(body: LoginRequest):
     if not settings.auth_enabled:
         raise HTTPException(status_code=409, detail="Logowanie jest wyłączone w trybie developerskim")
+    if is_firestore:
+        raise HTTPException(status_code=409, detail="Logowanie odbywa się przez Firebase Authentication")
     session = auth_service.authenticate(body.username, body.password)
     if session is None:
         raise HTTPException(status_code=401, detail="Nieprawidłowa nazwa konta albo hasło")
@@ -124,6 +147,8 @@ def login(body: LoginRequest):
 
 @router.post("/auth/logout")
 def logout(request: Request):
+    if is_firestore:
+        return JSONResponse({"authenticated": False})
     auth_service.revoke_session(request.cookies.get(settings.session_cookie_name))
     response = JSONResponse({"authenticated": False})
     response.delete_cookie(settings.session_cookie_name, path="/")
@@ -134,6 +159,8 @@ def logout(request: Request):
 def change_password(body: ChangePasswordRequest, request: Request):
     if not settings.auth_enabled:
         raise HTTPException(status_code=409, detail="Logowanie jest wyłączone w trybie developerskim")
+    if is_firestore:
+        raise HTTPException(status_code=409, detail="Hasło Firebase zmienia frontend przez Firebase Authentication")
     raw_token = request.cookies.get(settings.session_cookie_name)
     if auth_service.get_session(raw_token) is None:
         raise HTTPException(status_code=401, detail="Sesja wygasła. Zaloguj się ponownie")
@@ -182,14 +209,18 @@ def profiles(request: Request):
 
 @router.get("/dashboard/preferences")
 def dashboard_preferences(request: Request):
-    authenticated_session(request)
+    session = authenticated_session(request)
+    if is_firestore:
+        return dashboard_service.get_preferences(session["uid"], session["profile_id"])
     return dashboard_service.get_preferences()
 
 
 @router.put("/dashboard/preferences/order")
 def save_dashboard_order(body: DashboardOrderRequest, request: Request):
     try:
-        authenticated_session(request)
+        session = authenticated_session(request)
+        if is_firestore:
+            return dashboard_service.save_order(body.order, session["uid"], session["profile_id"])
         return dashboard_service.save_order(body.order)
     except ValueError as error:
         handle_value_error(error)
@@ -240,7 +271,7 @@ def create_note_board(body: NoteBoardRequest, request: Request):
 
 
 @router.patch("/notes/boards/{board_id}")
-def update_note_board(board_id: int, body: NoteBoardRequest, request: Request):
+def update_note_board(board_id: str, body: NoteBoardRequest, request: Request):
     try:
         return notes_service.update_board(active_profile_id(request), board_id, body)
     except ValueError as error:
@@ -248,7 +279,7 @@ def update_note_board(board_id: int, body: NoteBoardRequest, request: Request):
 
 
 @router.delete("/notes/boards/{board_id}")
-def delete_note_board(board_id: int, request: Request):
+def delete_note_board(board_id: str, request: Request):
     try:
         if not notes_service.delete_board(active_profile_id(request), board_id):
             raise HTTPException(status_code=404, detail="Nie znaleziono tablicy")
@@ -258,7 +289,7 @@ def delete_note_board(board_id: int, request: Request):
 
 
 @router.post("/notes/boards/{board_id}/notes", status_code=201)
-def create_sticky_note(board_id: int, body: StickyNoteRequest, request: Request):
+def create_sticky_note(board_id: str, body: StickyNoteRequest, request: Request):
     try:
         return notes_service.create_note(active_profile_id(request), board_id, body)
     except ValueError as error:
@@ -266,7 +297,7 @@ def create_sticky_note(board_id: int, body: StickyNoteRequest, request: Request)
 
 
 @router.patch("/notes/{note_id}")
-def update_sticky_note(note_id: int, body: StickyNoteRequest, request: Request):
+def update_sticky_note(note_id: str, body: StickyNoteRequest, request: Request):
     try:
         return notes_service.update_note(active_profile_id(request), note_id, body)
     except ValueError as error:
@@ -274,7 +305,7 @@ def update_sticky_note(note_id: int, body: StickyNoteRequest, request: Request):
 
 
 @router.delete("/notes/{note_id}")
-def delete_sticky_note(note_id: int, request: Request):
+def delete_sticky_note(note_id: str, request: Request):
     try:
         if not notes_service.delete_note(active_profile_id(request), note_id):
             raise HTTPException(status_code=404, detail="Nie znaleziono karteczki")
@@ -364,7 +395,7 @@ def save_workout_session(workout_date: str, body: WorkoutSessionRequest, request
 
 
 @router.delete("/sets/{set_id}")
-def delete_set(set_id: int, request: Request):
+def delete_set(set_id: str, request: Request):
     if not workout_service.delete_set(active_profile_id(request), set_id):
         raise HTTPException(status_code=404, detail="Nie znaleziono serii")
     return {"ok": True}
@@ -372,7 +403,7 @@ def delete_set(set_id: int, request: Request):
 
 @router.get("/stats/exercises/{exercise_id}")
 def exercise_stats(
-    exercise_id: int,
+    exercise_id: str,
     request: Request,
     from_date: str | None = None,
     to_date: str | None = None,
