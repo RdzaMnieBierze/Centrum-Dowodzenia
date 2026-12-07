@@ -10,16 +10,24 @@ import type {
   Profile,
   ProfileSummary,
   WorkoutDay,
+  EntityId,
 } from './types';
 
+const apiBaseUrl = (import.meta.env.VITE_API_URL ?? '').replace(/\/$/, '');
+let accessToken: string | null = null;
+
+export function setAccessToken(token: string | null) {
+  accessToken = token;
+}
+
 async function request<T>(url: string, options: RequestInit = {}): Promise<T> {
-  const response = await fetch(url, {
-    credentials: 'same-origin',
-    headers: {
-      'Content-Type': 'application/json',
-      ...(options.headers ?? {}),
-    },
+  const headers = new Headers(options.headers);
+  headers.set('Content-Type', 'application/json');
+  if (accessToken) headers.set('Authorization', `Bearer ${accessToken}`);
+  const response = await fetch(`${apiBaseUrl}${url}`, {
     ...options,
+    credentials: accessToken ? 'omit' : 'same-origin',
+    headers,
   });
   const body = await response.json().catch(() => ({}));
   if (!response.ok) {
@@ -46,15 +54,15 @@ export const api = {
     method: 'PUT',
     body: JSON.stringify({ order }),
   }),
-  selectProfile: (profileId: number) => request(`/api/profiles/${profileId}/select`, { method: 'POST' }),
+  selectProfile: (profileId: EntityId) => request(`/api/profiles/${profileId}/select`, { method: 'POST' }),
   calendar: (year: number, month: number) => request<{ days: CalendarDay[] }>(`/api/calendar?year=${year}&month=${month}`),
   workout: (date: string) => request<WorkoutDay>(`/api/workouts?workout_date=${date}`),
   deleteWorkout: (date: string) => request(`/api/workouts/${date}`, { method: 'DELETE' }),
-  addSet: (date: string, payload: Record<string, number>) => request<WorkoutDay>(`/api/workouts/${date}/sets`, {
+  addSet: (date: string, payload: Record<string, number | string>) => request<WorkoutDay>(`/api/workouts/${date}/sets`, {
     method: 'POST',
     body: JSON.stringify(payload),
   }),
-  deleteSet: (setId: number) => request(`/api/sets/${setId}`, { method: 'DELETE' }),
+  deleteSet: (setId: EntityId) => request(`/api/sets/${setId}`, { method: 'DELETE' }),
   completeDay: (date: string, completed: boolean) => request<WorkoutDay>(`/api/workouts/${date}`, {
     method: 'PATCH',
     body: JSON.stringify({ completed }),
@@ -63,7 +71,7 @@ export const api = {
     method: 'PUT',
     body: JSON.stringify({ active_seconds: activeSeconds, break_seconds: breakSeconds }),
   }),
-  exerciseStats: (exerciseId: number, fromDate: string, toDate: string) => {
+  exerciseStats: (exerciseId: EntityId, fromDate: string, toDate: string) => {
     const params = new URLSearchParams();
     if (fromDate) params.set('from_date', fromDate);
     if (toDate) params.set('to_date', toDate);
@@ -80,22 +88,22 @@ export const api = {
     body: JSON.stringify({ weight_kg: weightKg }),
   }),
   notes: () => request<NotesOverview>('/api/notes'),
-  createNoteBoard: (name: string, accessScope: NoteAccessScope) => request<{ id: number; name: string; access_scope: NoteAccessScope }>('/api/notes/boards', {
+  createNoteBoard: (name: string, accessScope: NoteAccessScope) => request<{ id: EntityId; name: string; access_scope: NoteAccessScope }>('/api/notes/boards', {
     method: 'POST',
     body: JSON.stringify({ name, access_scope: accessScope }),
   }),
-  updateNoteBoard: (boardId: number, name: string, accessScope: NoteAccessScope) => request<{ id: number }>('/api/notes/boards/' + boardId, {
+  updateNoteBoard: (boardId: EntityId, name: string, accessScope: NoteAccessScope) => request<{ id: EntityId }>('/api/notes/boards/' + boardId, {
     method: 'PATCH',
     body: JSON.stringify({ name, access_scope: accessScope }),
   }),
-  deleteNoteBoard: (boardId: number) => request(`/api/notes/boards/${boardId}`, { method: 'DELETE' }),
-  createStickyNote: (boardId: number, content: string, color: NoteColor, dueDate: string | null) => request<{ id: number }>('/api/notes/boards/' + boardId + '/notes', {
+  deleteNoteBoard: (boardId: EntityId) => request(`/api/notes/boards/${boardId}`, { method: 'DELETE' }),
+  createStickyNote: (boardId: EntityId, content: string, color: NoteColor, dueDate: string | null) => request<{ id: EntityId }>('/api/notes/boards/' + boardId + '/notes', {
     method: 'POST',
     body: JSON.stringify({ content, color, due_date: dueDate }),
   }),
-  updateStickyNote: (noteId: number, content: string, color: NoteColor, dueDate: string | null) => request<{ id: number }>('/api/notes/' + noteId, {
+  updateStickyNote: (noteId: EntityId, content: string, color: NoteColor, dueDate: string | null) => request<{ id: EntityId }>('/api/notes/' + noteId, {
     method: 'PATCH',
     body: JSON.stringify({ content, color, due_date: dueDate }),
   }),
-  deleteStickyNote: (noteId: number) => request(`/api/notes/${noteId}`, { method: 'DELETE' }),
+  deleteStickyNote: (noteId: EntityId) => request(`/api/notes/${noteId}`, { method: 'DELETE' }),
 };

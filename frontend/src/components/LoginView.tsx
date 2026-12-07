@@ -3,13 +3,29 @@ import { PasswordInput } from './PasswordInput';
 
 type Props = {
   onSubmit: (username: string, password: string) => Promise<void>;
+  onGoogleSignIn?: () => Promise<unknown>;
+  firebaseMode?: boolean;
 };
 
-export function LoginView({ onSubmit }: Props) {
+function authErrorMessage(error: unknown) {
+  const code = typeof error === 'object' && error !== null && 'code' in error ? String(error.code) : '';
+  const messages: Record<string, string> = {
+    'auth/unauthorized-domain': 'Firebase nie zezwala na logowanie z tej domeny. W Authorized domains dodaj dokładnie: localhost.',
+    'auth/popup-blocked': 'Przeglądarka zablokowała okno Google. Zezwól na popupy dla localhost i spróbuj ponownie.',
+    'auth/popup-closed-by-user': 'Okno Google zostało zamknięte przed zakończeniem logowania.',
+    'auth/account-exists-with-different-credential': 'To konto istnieje już z innym dostawcą logowania. Ręcznie utworzone konto e-mail/hasło trzeba usunąć albo połączyć z Google.',
+    'auth/operation-not-allowed': 'Logowanie Google nie jest włączone w Firebase Authentication.',
+    'auth/network-request-failed': 'Nie udało się połączyć z Firebase. Sprawdź połączenie internetowe.',
+  };
+  return messages[code] ?? (error instanceof Error ? `${error.message}${code ? ` (${code})` : ''}` : 'Nie udało się zalogować');
+}
+
+export function LoginView({ onSubmit, onGoogleSignIn, firebaseMode = false }: Props) {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isGoogleSubmitting, setIsGoogleSubmitting] = useState(false);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -18,9 +34,22 @@ export function LoginView({ onSubmit }: Props) {
     try {
       await onSubmit(username.trim(), password);
     } catch (submitError) {
-      setError(submitError instanceof Error ? submitError.message : 'Nie udało się zalogować');
+      setError(authErrorMessage(submitError));
     } finally {
       setIsSubmitting(false);
+    }
+  }
+
+  async function signInGoogle() {
+    if (!onGoogleSignIn) return;
+    setError(null);
+    setIsGoogleSubmitting(true);
+    try {
+      await onGoogleSignIn();
+    } catch (submitError) {
+      setError(authErrorMessage(submitError));
+    } finally {
+      setIsGoogleSubmitting(false);
     }
   }
 
@@ -37,7 +66,7 @@ export function LoginView({ onSubmit }: Props) {
         </div>
         <form className="login-form" onSubmit={(event) => void submit(event)}>
           <label>
-            <span>Nazwa konta</span>
+            <span>{firebaseMode ? 'E-mail' : 'Nazwa konta'}</span>
             <input
               value={username}
               onChange={(event) => setUsername(event.target.value)}
@@ -45,7 +74,7 @@ export function LoginView({ onSubmit }: Props) {
               autoCapitalize="none"
               autoFocus
               required
-              placeholder="np. antek"
+              placeholder={firebaseMode ? 'np. antek@example.com' : 'np. antek'}
             />
           </label>
           <label>
@@ -62,8 +91,16 @@ export function LoginView({ onSubmit }: Props) {
           <button className="login-submit" type="submit" disabled={isSubmitting}>
             {isSubmitting ? 'Logowanie…' : 'Zaloguj się'}
           </button>
+          {firebaseMode && onGoogleSignIn && (
+            <>
+              <div className="login-divider"><span>albo</span></div>
+              <button className="login-google" type="button" onClick={() => void signInGoogle()} disabled={isSubmitting || isGoogleSubmitting}>
+                {isGoogleSubmitting ? 'Łączenie z Google…' : 'Kontynuuj z Google'}
+              </button>
+            </>
+          )}
         </form>
-        <p className="login-note">Konta są tworzone administracyjnie. Nie ma publicznej rejestracji ani resetu przez e-mail.</p>
+        <p className="login-note">Konta są tworzone administracyjnie. Nie ma publicznej rejestracji.</p>
       </section>
     </main>
   );

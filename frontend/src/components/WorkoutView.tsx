@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api';
-import type { Exercise, WorkoutDay, WorkoutSession } from '../types';
+import type { EntityId, Exercise, WorkoutDay, WorkoutSession } from '../types';
 import { formatDayLabel, formatDuration, isFutureDate } from '../utils';
 import { Calendar } from './Calendar';
 import { ExercisePicker } from './ExercisePicker';
@@ -57,7 +57,7 @@ function ExerciseCard({ exercise, date, disabled, onSaved, onNotice }: {
   }
 
   async function saveSet() {
-    const payload: Record<string, number> = { exercise_id: exercise.id };
+    const payload: Record<string, number | string> = { exercise_id: exercise.id };
     if (exercise.tracking_type === 'duration') payload.duration_seconds = durationSeconds;
     else if (exercise.tracking_type === 'distance_duration') {
       payload.distance_km = Number(distance) || 0;
@@ -104,7 +104,7 @@ function ExerciseCard({ exercise, date, disabled, onSaved, onNotice }: {
 }
 
 export function WorkoutView({ date, month, calendarDays, exercises, workout, onDateChange, onMonthChange, onRefresh, onNotice }: Props) {
-  const [selectedIds, setSelectedIds] = useState<number[]>([]);
+  const [selectedIds, setSelectedIds] = useState<EntityId[]>([]);
   const future = isFutureDate(date);
   const selectedExercises = exercises.filter((exercise) => selectedIds.includes(exercise.id));
   const totalSets = workout.exercises.reduce((total, exercise) => total + exercise.sets.length, 0);
@@ -131,7 +131,7 @@ export function WorkoutView({ date, month, calendarDays, exercises, workout, onD
     }
   }
 
-  async function deleteSet(setId: number) {
+  async function deleteSet(setId: EntityId) {
     if (!window.confirm('Usunąć tę serię?')) return;
     try {
       await api.deleteSet(setId);

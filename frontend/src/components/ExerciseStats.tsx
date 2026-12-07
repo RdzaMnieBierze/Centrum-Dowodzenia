@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { api } from '../api';
-import type { Exercise, ExerciseStats as ExerciseStatsData, TrackingType } from '../types';
+import type { EntityId, Exercise, ExerciseStats as ExerciseStatsData, TrackingType } from '../types';
 import { formatDate, formatDuration } from '../utils';
 
 type Props = {
@@ -50,18 +50,18 @@ function summaryItems(stats: ExerciseStatsData) {
 }
 
 export function ExerciseStats({ exercises, onNotice }: Props) {
-  const [selectedId, setSelectedId] = useState(exercises[0]?.id ?? 0);
+  const [selectedId, setSelectedId] = useState<EntityId | ''>(exercises[0]?.id ?? '');
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
   const [stats, setStats] = useState<ExerciseStatsData | null>(null);
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    setSelectedId((current) => exercises.some((exercise) => exercise.id === current) ? current : exercises[0]?.id ?? 0);
+    setSelectedId((current) => exercises.some((exercise) => String(exercise.id) === String(current)) ? current : exercises[0]?.id ?? '');
   }, [exercises]);
 
   async function loadStats() {
-    if (!selectedId) return;
+    if (selectedId === '') return;
     setLoading(true);
     try {
       setStats(await api.exerciseStats(selectedId, fromDate, toDate));
@@ -73,7 +73,7 @@ export function ExerciseStats({ exercises, onNotice }: Props) {
   }
 
   useEffect(() => {
-    if (!selectedId || !exercises.some((exercise) => exercise.id === selectedId)) return;
+    if (selectedId === '' || !exercises.some((exercise) => String(exercise.id) === String(selectedId))) return;
     void loadStats();
   }, [selectedId, exercises]);
 
@@ -96,7 +96,7 @@ export function ExerciseStats({ exercises, onNotice }: Props) {
         <span className="stats-caption">{stats?.metric_label ?? 'Wybierz ćwiczenie'}</span>
       </div>
       <form className="stats-filters" onSubmit={submit}>
-        <label><span>Ćwiczenie</span><select value={selectedId} onChange={(event) => setSelectedId(Number(event.target.value))}>{exercises.map((exercise) => <option value={exercise.id} key={exercise.id}>{exercise.name}</option>)}</select></label>
+        <label><span>Ćwiczenie</span><select value={String(selectedId)} onChange={(event) => setSelectedId(exercises.find((exercise) => String(exercise.id) === event.target.value)?.id ?? '')}>{exercises.map((exercise) => <option value={String(exercise.id)} key={String(exercise.id)}>{exercise.name}</option>)}</select></label>
         <label><span>Od</span><input type="date" value={fromDate} onChange={(event) => setFromDate(event.target.value)} /></label>
         <label><span>Do</span><input type="date" value={toDate} onChange={(event) => setToDate(event.target.value)} /></label>
         <button className="stats-filter-button" type="submit" disabled={loading}>{loading ? 'Ładowanie…' : 'Pokaż statystyki'}</button>

@@ -1,11 +1,12 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { api } from '../api';
-import type { NoteAccessScope, NoteBoard, NoteColor, NotesOverview, StickyNote } from '../types';
+import type { EntityId, NoteAccessScope, NoteBoard, NoteColor, NotesOverview, StickyNote } from '../types';
 
 type Props = {
-  profileId: number;
+  profileId: EntityId;
   profileUsername: string;
   onNotice: (message: string, error?: boolean) => void;
+  refreshToken?: number;
 };
 
 const colors: Array<{ key: NoteColor; label: string }> = [
@@ -97,9 +98,9 @@ function NoteCard({ note, onSaved, onNotice }: { note: StickyNote; onSaved: () =
   );
 }
 
-export function NotesView({ profileId, profileUsername, onNotice }: Props) {
+export function NotesView({ profileId, profileUsername, onNotice, refreshToken = 0 }: Props) {
   const [overview, setOverview] = useState<NotesOverview | null>(null);
-  const [selectedBoardId, setSelectedBoardId] = useState<number | null>(null);
+  const [selectedBoardId, setSelectedBoardId] = useState<EntityId | null>(null);
   const [boardName, setBoardName] = useState('');
   const [boardAccess, setBoardAccess] = useState<NoteAccessScope>('shared');
   const [noteContent, setNoteContent] = useState('');
@@ -127,7 +128,7 @@ export function NotesView({ profileId, profileUsername, onNotice }: Props) {
 
   useEffect(() => {
     void refresh().catch((error) => onNotice(error instanceof Error ? error.message : 'Nie udało się wczytać Karteczek', true));
-  }, [onNotice, profileId]);
+  }, [onNotice, profileId, refreshToken]);
 
   const currentBoardId = selectedBoardId ?? overview?.boards[0]?.id ?? null;
   const currentBoard = overview?.boards.find((board) => board.id === currentBoardId) ?? null;

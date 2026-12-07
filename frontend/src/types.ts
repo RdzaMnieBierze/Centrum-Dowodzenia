@@ -1,7 +1,8 @@
 export type TrackingType = 'reps' | 'duration' | 'distance_duration' | 'weighted_reps';
+export type EntityId = string | number;
 
 export type Profile = {
-  id: number;
+  id: EntityId;
   username: string;
   created_at?: string;
 };
@@ -9,19 +10,19 @@ export type Profile = {
 export type AuthSession = {
   auth_enabled: boolean;
   authenticated: boolean;
-  auth_mode: 'development-no-login' | 'session';
+  auth_mode: 'development-no-login' | 'session' | 'firebase';
   profile?: Profile | null;
   expires_at?: string | null;
 };
 
 export type Exercise = {
-  id: number;
+  id: EntityId;
   name: string;
   tracking_type: TrackingType;
 };
 
 export type ExerciseSet = {
-  id: number;
+  id: EntityId;
   number: number;
   repetitions: number | null;
   weight_kg: number | null;
@@ -80,7 +81,7 @@ export type DashboardPreferences = {
 };
 
 export type ExerciseStats = {
-  exercise_id: number;
+  exercise_id: EntityId;
   exercise_name: string;
   tracking_type: TrackingType;
   from_date: string | null;
@@ -115,8 +116,8 @@ export type NoteAccessScope = 'antek' | 'julka' | 'shared';
 export type NoteColor = 'sun' | 'peach' | 'coral' | 'rose' | 'lavender' | 'violet' | 'sky' | 'mint' | 'lime' | 'cream';
 
 export type StickyNote = {
-  id: number;
-  board_id: number;
+  id: EntityId;
+  board_id: EntityId;
   content: string;
   color: NoteColor;
   due_date: string | null;
@@ -125,7 +126,7 @@ export type StickyNote = {
 };
 
 export type NoteBoard = {
-  id: number;
+  id: EntityId;
   name: string;
   access_scope: NoteAccessScope;
   created_at: string;

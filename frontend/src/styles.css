@@ -372,6 +372,11 @@ button.app-card { width: 100%; font: inherit; }
 .login-form input:focus { border-color: var(--mint); box-shadow: 0 0 0 3px rgba(114,226,191,.1); }
 .login-submit { min-height: 47px; margin-top: 4px; border: 0; border-radius: 12px; color: #10251f; background: linear-gradient(135deg, var(--mint), #9af0d2); font-size: .82rem; font-weight: 900; box-shadow: 0 12px 25px rgba(114,226,191,.15); }
 .login-submit:hover:not(:disabled) { filter: brightness(1.06); transform: translateY(-1px); }
+.login-divider { display: flex; align-items: center; gap: 12px; margin: 3px 0; color: #777d9b; font-size: .68rem; }
+.login-divider::before, .login-divider::after { flex: 1; height: 1px; content: ''; background: var(--line); }
+.login-google { min-height: 47px; border: 1px solid rgba(255,255,255,.16); border-radius: 12px; color: #f7f8ff; background: rgba(255,255,255,.055); font-size: .82rem; font-weight: 850; }
+.login-google:hover:not(:disabled) { border-color: rgba(255,255,255,.32); background: rgba(255,255,255,.1); transform: translateY(-1px); }
+.login-google:disabled, .login-submit:disabled { cursor: wait; opacity: .65; }
 .login-error { margin: 0; padding: 10px 12px; border: 1px solid rgba(255,140,155,.25); border-radius: 10px; color: #ffb5c0; background: rgba(255,140,155,.08); font-size: .76rem; line-height: 1.4; }
 .login-note { margin: 25px 0 0; color: #777d9b; font-size: .68rem; line-height: 1.5; text-align: center; }
 .login-orb { position: absolute; width: 34vw; height: 34vw; min-width: 260px; min-height: 260px; border-radius: 50%; filter: blur(2px); opacity: .28; pointer-events: none; }

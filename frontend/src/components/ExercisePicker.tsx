@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { Exercise } from '../types';
+import type { EntityId, Exercise } from '../types';
 
 type Props = {
   exercises: Exercise[];
-  selectedIds: number[];
-  onAdd: (ids: number[]) => void;
+  selectedIds: EntityId[];
+  onAdd: (ids: EntityId[]) => void;
 };
 
 function trackingLabel(type: Exercise['tracking_type']): string {
@@ -16,7 +16,7 @@ function trackingLabel(type: Exercise['tracking_type']): string {
 
 export function ExercisePicker({ exercises, selectedIds, onAdd }: Props) {
   const [query, setQuery] = useState('');
-  const [pendingIds, setPendingIds] = useState<number[]>([]);
+  const [pendingIds, setPendingIds] = useState<EntityId[]>([]);
   const [open, setOpen] = useState(false);
   const pickerRef = useRef<HTMLDivElement>(null);
   const visibleExercises = useMemo(() => exercises.filter((exercise) => exercise.name.toLowerCase().includes(query.trim().toLowerCase())), [exercises, query]);
@@ -29,7 +29,7 @@ export function ExercisePicker({ exercises, selectedIds, onAdd }: Props) {
     return () => document.removeEventListener('mousedown', closeOnOutsideClick);
   }, []);
 
-  function togglePending(id: number) {
+  function togglePending(id: EntityId) {
     if (selectedIds.includes(id)) return;
     setPendingIds((current) => current.includes(id) ? current.filter((value) => value !== id) : [...current, id]);
     // Keep the combobox open so multiple exercises can be selected in one pass.
