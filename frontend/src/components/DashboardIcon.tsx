@@ -28,5 +28,8 @@ export function DashboardIcon({ name }: Props) {
   if (name === 'wrench') {
     return <svg {...common}><path d="m14.7 6.3 3-3a4.5 4.5 0 0 0-5.8 5.8L4.6 16.4a2.1 2.1 0 1 0 3 3l7.3-7.3a4.5 4.5 0 0 0 5.8-5.8l-3 3-2.1-1-1-2.1Z" /></svg>;
   }
+  if (name === 'target') {
+    return <span className="dashboard-target-icon" aria-hidden="true" />;
+  }
   return <svg {...common}><path d="M5 10 5 5l4 2a7 7 0 0 1 6 0l4-2v5c0 5-3 8-7 8s-7-3-7-8Z" /><path d="M9 13h.01M15 13h.01M10 16c1.3.8 2.7.8 4 0" /></svg>;
 }

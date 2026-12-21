@@ -266,6 +266,8 @@ button.app-card { width: 100%; font: inherit; }
 .app-card-violet { --app-color: #aa9dff; }
 .app-card-pink { --app-color: #f28cb5; }
 .app-card-blue { --app-color: #70b8ff; }
+.app-card-coral { --app-color: #ff978a; }
+.dashboard-target-icon { display: block; width: 23px; height: 23px; border: 2px solid currentColor; border-radius: 50%; background: radial-gradient(circle, currentColor 0 19%, transparent 20% 39%, currentColor 40% 49%, transparent 50%); }
 .app-card.active .app-card-icon, .app-card.active .app-card-arrow { color: var(--app-color); }
 .app-card.active .app-card-status.ready { border-color: color-mix(in srgb, var(--app-color) 34%, transparent); color: var(--app-color); background: color-mix(in srgb, var(--app-color) 9%, transparent); }
 .app-card-mint.active { background: linear-gradient(145deg, rgba(114,226,191,.13), rgba(170,157,255,.1)); }
@@ -274,6 +276,7 @@ button.app-card { width: 100%; font: inherit; }
 .app-card-violet.active { background: linear-gradient(145deg, rgba(170,157,255,.14), rgba(114,226,191,.08)); }
 .app-card-pink.active { background: linear-gradient(145deg, rgba(242,140,181,.14), rgba(170,157,255,.1)); }
 .app-card-blue.active { background: linear-gradient(145deg, rgba(112,184,255,.14), rgba(114,226,191,.08)); }
+.app-card-coral.active { background: linear-gradient(145deg, rgba(255,151,138,.15), rgba(170,157,255,.08)); }
 .workout-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 12px; color: #858aa5; font-size: .7rem; font-weight: 750; }
 .danger-button { padding: 8px 10px; border: 1px solid rgba(255,140,155,.3); border-radius: 9px; color: #ffb5c0; background: rgba(255,140,155,.08); font-size: .7rem; font-weight: 850; }
 .danger-button:hover:not(:disabled) { border-color: #ff8c9b; color: #fff; background: rgba(255,140,155,.16); }

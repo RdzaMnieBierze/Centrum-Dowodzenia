@@ -5,8 +5,7 @@ import { DashboardIcon } from './DashboardIcon';
 type Props = {
   apps: DashboardApp[];
   onOrderChange: (order: string[]) => void;
-  onOpenWorkout: () => void;
-  onOpenNotes: () => void;
+  onOpenApp: (id: string) => void;
 };
 
 type ViewMode = 'details' | 'icons';
@@ -41,7 +40,7 @@ function moveItem(order: string[], sourceId: string, targetId: string) {
   return next;
 }
 
-export function CustomizableDashboardView({ apps, onOrderChange, onOpenWorkout, onOpenNotes }: Props) {
+export function CustomizableDashboardView({ apps, onOrderChange, onOpenApp }: Props) {
   const [viewMode, setViewMode] = useState<ViewMode>(() => {
     try {
       return window.localStorage.getItem('centrum-dashboard-view') === 'icons' ? 'icons' : 'details';
@@ -130,11 +129,6 @@ export function CustomizableDashboardView({ apps, onOrderChange, onOpenWorkout, 
     onOrderChange(next);
   }
 
-  function openApp(app: DashboardApp) {
-    if (app.id === 'workouts') onOpenWorkout();
-    if (app.id === 'notes') onOpenNotes();
-  }
-
   return (
     <main className="dashboard">
       <section className="dashboard-heading">
@@ -149,7 +143,7 @@ export function CustomizableDashboardView({ apps, onOrderChange, onOpenWorkout, 
       </section>
       <div className={`app-grid${viewMode === 'icons' ? ' app-grid-icons' : ''}`}>
         {apps.map((app, index) => <article className={`app-card app-card-${app.color}${app.enabled ? ' active' : ' disabled'}${draggedId === app.id ? ' dragging' : ''}${dropTargetId === app.id ? ' drop-target' : ''}`} data-dashboard-app-id={app.id} draggable={viewMode === 'details' || isEditing} onDragStart={(event) => handleDragStart(event, app.id)} onDragOver={(event) => handleDragOver(event, app.id)} onDrop={(event) => handleDrop(event, app.id)} onDragEnd={clearDrag} key={app.id}>
-          {app.enabled ? <button className="app-card-open" type="button" aria-label={viewMode === 'icons' ? app.name : undefined} onClick={() => openApp(app)}><CardContent app={app} compact={viewMode === 'icons'} /></button> : <div className="app-card-open" aria-label={app.name}><CardContent app={app} compact={viewMode === 'icons'} /></div>}
+          {app.enabled ? <button className="app-card-open" type="button" aria-label={viewMode === 'icons' ? app.name : undefined} onClick={() => onOpenApp(app.id)}><CardContent app={app} compact={viewMode === 'icons'} /></button> : <div className="app-card-open" aria-label={app.name}><CardContent app={app} compact={viewMode === 'icons'} /></div>}
           {(viewMode === 'details' || isEditing) && <div className="app-card-actions" onPointerDown={(event) => event.stopPropagation()}>
             <button type="button" aria-label={`Przenieś ${app.name} wyżej`} disabled={index === 0} onClick={() => moveBy(app.id, -1)}>↑</button>
             <button type="button" aria-label={`Przenieś ${app.name} niżej`} disabled={index === apps.length - 1} onClick={() => moveBy(app.id, 1)}>↓</button>

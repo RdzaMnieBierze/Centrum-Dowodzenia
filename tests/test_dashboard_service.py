@@ -31,6 +31,9 @@ class DashboardServiceTests(unittest.TestCase):
         self.assertEqual(preferences['order'][:2], ['notes', 'car_care'])
         self.assertEqual(len(preferences['order']), len(preferences['default_order']))
         self.assertEqual(len(preferences['order']), len(set(preferences['order'])))
+        dart = next(app for app in preferences['apps'] if app['id'] == 'darts')
+        self.assertTrue(dart['enabled'])
+        self.assertEqual(dart['icon'], 'target')
 
     def test_unknown_and_duplicate_apps_are_rejected(self):
         with self.assertRaises(ValueError):

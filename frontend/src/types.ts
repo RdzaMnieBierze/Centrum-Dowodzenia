@@ -71,7 +71,7 @@ export type DashboardApp = {
   icon: string;
   status: string;
   enabled: boolean;
-  color: 'mint' | 'amber' | 'orange' | 'violet' | 'pink' | 'blue';
+  color: 'mint' | 'amber' | 'orange' | 'violet' | 'pink' | 'blue' | 'coral';
 };
 
 export type DashboardPreferences = {

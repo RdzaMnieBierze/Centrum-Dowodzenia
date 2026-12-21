@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { api, setAccessToken } from './api';
 import { CustomizableDashboardView } from './components/CustomizableDashboardView';
 import { LoginView } from './components/LoginView';
@@ -15,7 +15,10 @@ import {
 import type { AuthSession, CalendarDay, DashboardPreferences, Exercise, Profile, ProfileSummary, WorkoutDay } from './types';
 import { toIso } from './utils';
 
-type View = 'dashboard' | 'workout' | 'notes' | 'profile';
+type View = 'dashboard' | 'workout' | 'notes' | 'darts' | 'profile';
+const DartsView = lazy(() => import('./darts/DartsView'));
+const dashboardViews: Partial<Record<string, View>> = { workouts: 'workout', notes: 'notes', darts: 'darts' };
+const profileReturnLabels = { dashboard: 'Centrum', workout: 'Rusz się', notes: 'Karteczki', darts: 'Dart' };
 
 export default function App() {
   const today = toIso(new Date());
@@ -170,6 +173,11 @@ export default function App() {
     setView('profile');
   }
 
+  function openApp(id: string) {
+    const appView = dashboardViews[id];
+    if (appView) setView(appView);
+  }
+
   function selectDate(date: string) {
     setSelectedDate(date);
     const value = new Date(`${date}T12:00:00`);
@@ -209,7 +217,7 @@ export default function App() {
   }
 
   return (
-    <div className="shell">
+    <div className={view === 'darts' ? 'shell darts-shell' : 'shell'}>
       <header className="topbar">
         <button className="brand brand-button" type="button" onClick={() => setView('dashboard')} aria-label="Wróć do Centrum Dowodzenia">
           <span className="brand-mark">✦</span>
@@ -218,21 +226,22 @@ export default function App() {
         <div className="profile-tools">
           {!authSession.auth_enabled && <select className="user-select" value={activeProfile.id} aria-label="Wybierz profil" onChange={(event) => void changeProfile(Number(event.target.value))}>{profiles.map((profile) => <option value={profile.id} key={profile.id}>{profile.username}</option>)}</select>}
           <div className="profile-nav">
-            {view === 'dashboard' && <button className="profile-switch active" type="button" onClick={() => openProfile('dashboard')}>Mój profil</button>}
-            {view === 'workout' && <button className="profile-switch" type="button" onClick={() => openProfile('workout')}>Mój profil</button>}
-            {view === 'notes' && <button className="profile-switch" type="button" onClick={() => openProfile('notes')}>Mój profil</button>}
-            {view === 'profile' && profileReturnView !== 'dashboard' && <button className="profile-switch" type="button" onClick={() => setView(profileReturnView)}>{profileReturnView === 'notes' ? 'Karteczki' : 'Rusz się'}</button>}
+            {view !== 'profile' && <button className={`profile-switch${view === 'dashboard' ? ' active' : ''}`} type="button" onClick={() => openProfile(view)}>Mój profil</button>}
+            {view === 'profile' && profileReturnView !== 'dashboard' && <button className="profile-switch" type="button" onClick={() => setView(profileReturnView)}>{profileReturnLabels[profileReturnView]}</button>}
             {view !== 'dashboard' && <button className="profile-switch center-link" type="button" onClick={() => setView('dashboard')}>Centrum</button>}
           </div>
         </div>
       </header>
 
-      <section className="hero"><div><p className="eyebrow">{view === 'dashboard' ? 'Twoje centrum' : view === 'profile' ? 'Mój profil' : 'Podaplikacja'}</p><h1>{view === 'dashboard' ? 'Wszystko pod ręką.' : view === 'profile' ? 'Twój profil.' : view === 'notes' ? 'Myśli na widoku.' : <>Małe kroki.<br />Równe tempo.</>}</h1></div><p className="hero-copy">{view === 'dashboard' ? 'Jedno miejsce na treningi, notatki, zakupy i codzienne sprawy.' : view === 'profile' ? 'Zobacz aktywność i dbaj o swoje dane.' : view === 'notes' ? 'Porządkuj codzienne sprawy na kolorowych tablicach.' : 'Zapisuj serie, odhaczaj aktywne dni i buduj regularność bez zbędnych komplikacji.'}</p></section>
+      {view !== 'darts' && <section className="hero"><div><p className="eyebrow">{view === 'dashboard' ? 'Twoje centrum' : view === 'profile' ? 'Mój profil' : 'Podaplikacja'}</p><h1>{view === 'dashboard' ? 'Wszystko pod ręką.' : view === 'profile' ? 'Twój profil.' : view === 'notes' ? 'Myśli na widoku.' : <>Małe kroki.<br />Równe tempo.</>}</h1></div><p className="hero-copy">{view === 'dashboard' ? 'Jedno miejsce na treningi, notatki, zakupy i codzienne sprawy.' : view === 'profile' ? 'Zobacz aktywność i dbaj o swoje dane.' : view === 'notes' ? 'Porządkuj codzienne sprawy na kolorowych tablicach.' : 'Zapisuj serie, odhaczaj aktywne dni i buduj regularność bez zbędnych komplikacji.'}</p></section>}
 
-      {view === 'dashboard' && (dashboardPreferences ? <CustomizableDashboardView apps={dashboardPreferences.apps} onOrderChange={(order) => void saveDashboardOrder(order)} onOpenWorkout={() => setView('workout')} onOpenNotes={() => setView('notes')} /> : <div className="loading-screen section-loading">Ładowanie Centrum Dowodzenia…</div>)}
+      {view === 'dashboard' && (dashboardPreferences ? <CustomizableDashboardView apps={dashboardPreferences.apps} onOrderChange={(order) => void saveDashboardOrder(order)} onOpenApp={openApp} /> : <div className="loading-screen section-loading">Ładowanie Centrum Dowodzenia…</div>)}
       {view === 'profile' && (profileSummary ? <ProfileView summary={profileSummary} authEnabled={authSession.auth_enabled} onSaved={loadProfileSummary} onNotice={showNotice} onLogout={() => void logout()} /> : <div className="loading-screen section-loading">Ładowanie profilu…</div>)}
       {view === 'workout' && (workout ? <WorkoutView date={selectedDate} month={month} calendarDays={calendarDays} exercises={exercises} workout={workout} onDateChange={selectDate} onMonthChange={changeMonth} onRefresh={refresh} onExerciseCreated={(exercise) => setExercises((current) => [...current, exercise])} onNotice={showNotice} /> : <div className="loading-screen section-loading">Ładowanie treningu…</div>)}
       {view === 'notes' && <NotesView profileId={activeProfile.id} profileUsername={activeProfile.username} onNotice={showNotice} refreshToken={realtimeVersion} />}
+      {view === 'darts' && <Suspense fallback={<div className="loading-screen section-loading">Ładowanie Darta…</div>}>
+        <DartsView key={activeProfile.id} activeProfile={activeProfile} profiles={profiles} />
+      </Suspense>}
       {notice && <div className={`toast show${notice.error ? ' error' : ''}`}>{notice.message}</div>}
     </div>
   );

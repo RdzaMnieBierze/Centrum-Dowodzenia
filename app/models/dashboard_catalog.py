@@ -53,6 +53,15 @@ DASHBOARD_APPS = (
         'enabled': False,
         'color': 'blue',
     },
+    {
+        'id': 'darts',
+        'name': 'Dart',
+        'description': 'Rozgrywki X01 i liczenie wyników na żywo.',
+        'icon': 'target',
+        'status': 'Otwórz aplikację',
+        'enabled': True,
+        'color': 'coral',
+    },
 )
 
 DASHBOARD_APP_IDS = tuple(app['id'] for app in DASHBOARD_APPS)
