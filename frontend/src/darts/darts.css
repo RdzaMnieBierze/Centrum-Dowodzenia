@@ -99,6 +99,15 @@
 .darts-preview span, .darts-result p { margin: 0; color: var(--muted); font-size: .85rem; overflow-wrap: anywhere; }
 .darts-save-row .darts-primary { flex: 0 0 auto; }
 .darts-result { display: grid; justify-items: start; gap: 10px; }
+.darts-lobby-actions { flex-wrap: wrap; }
+.darts-action-group, .darts-save-error { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.darts-match-section { display: grid; gap: 8px; }
+.darts-match-list { display: grid; gap: 6px; list-style: none; padding: 0; margin: 0; }
+.darts-match-link { width: 100%; display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); align-items: center; gap: 8px; text-align: left; }
+.darts-match-link span { display: grid; gap: 3px; overflow-wrap: anywhere; }
+.darts-match-link span:last-child { text-align: right; }
+.darts-match-link small { color: var(--muted); font-weight: 500; }
+.darts-leg-select { min-width: 0; min-height: 36px; border: 1px solid var(--line); border-radius: 10px; padding: 6px; color: inherit; background: #22263c; }
 
 .darts-history { display: grid; max-height: 465px; overflow: auto; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .darts-history li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 6px 10px; padding: 8px; border: 1px solid var(--line); border-radius: 12px; background: #191d32; }

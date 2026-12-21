@@ -1,58 +1,53 @@
 import { useState } from 'react';
-import type { Profile } from '../types';
 import { LEG_COUNTS, START_SCORES, type DartsGame, type DartsPlayer, type DartsRules } from './game';
 
 type Props = {
-  activeProfile: Profile;
-  profiles: Profile[];
+  players: DartsPlayer[];
   previousGame: DartsGame | null;
+  saving: boolean;
+  onAddGuest: (name: string) => Promise<DartsPlayer>;
   onStart: (game: DartsGame) => void;
-  onResume: () => void;
+  onBack: () => void;
 };
 
 function nameKey(name: string) {
   return name.trim().toLocaleLowerCase('pl-PL');
 }
 
-function playerOptions(active: Profile, profiles: Profile[], previous: DartsPlayer[]) {
-  const players = [active, ...profiles.filter((profile) => profile.id !== active.id)]
-    .map((profile) => ({ id: `profile:${profile.id}`, name: profile.username }));
-  for (const name of ['Antek', 'Julka']) {
-    if (!players.some((player) => nameKey(player.name) === nameKey(name))) {
-      players.push({ id: `local:${nameKey(name)}`, name });
-    }
-  }
-  return [...players, ...previous.filter((player) => player.id.startsWith('guest:'))];
-}
-
-export function DartsSetup({ activeProfile, profiles, previousGame, onStart, onResume }: Props) {
-  const [players, setPlayers] = useState(() => playerOptions(activeProfile, profiles, previousGame?.players ?? []));
-  const [selected, setSelected] = useState(() => (previousGame?.players ?? players.slice(0, 2)).map((player) => player.id));
+export function DartsSetup({ players, previousGame, saving, onAddGuest, onStart, onBack }: Props) {
+  const [selected, setSelected] = useState(() => {
+    const previous = previousGame?.players.filter((item) => players.some((player) => player.id === item.id));
+    const defaults = players.filter((player) => player.id.startsWith('profile:')).slice(0, 2);
+    return (previous?.length ? previous : defaults).map((player) => player.id);
+  });
   const [rules, setRules] = useState<DartsRules>(previousGame?.rules ?? {
     startScore: 501, legCount: 3, doubleIn: false, doubleOut: true, legEnd: 'first',
   });
   const [guestName, setGuestName] = useState('');
   const [guestError, setGuestError] = useState('');
+  const [addingGuest, setAddingGuest] = useState(false);
   const selectedPlayers = players.filter((player) => selected.includes(player.id));
 
-  function addGuest() {
+  async function addGuest() {
     const name = guestName.trim();
-    if (!name) return;
-    if (players.some((player) => nameKey(player.name) === nameKey(name))) {
-      setGuestError('Gracz o tej nazwie jest już na liście.');
-      return;
-    }
-    const player = { id: `guest:${nameKey(name)}`, name };
-    setPlayers((current) => [...current, player]);
-    setSelected((current) => [...current, player.id]);
-    setGuestName('');
+    if (!name || addingGuest || saving) return;
+    setAddingGuest(true);
     setGuestError('');
+    try {
+      const player = players.find((item) => item.id.startsWith('guest:') && nameKey(item.name) === nameKey(name)) ?? await onAddGuest(name);
+      setSelected((current) => current.includes(player.id) ? current : [...current, player.id]);
+      setGuestName('');
+    } catch (error) {
+      setGuestError(error instanceof Error ? error.message : 'Nie udało się dodać gracza');
+    } finally {
+      setAddingGuest(false);
+    }
   }
 
   return (
     <form className="darts-setup" onSubmit={(event) => {
       event.preventDefault();
-      if (selectedPlayers.length) onStart({ rules, players: selectedPlayers, legs: [[]], draft: [] });
+      if (selectedPlayers.length && !saving && !addingGuest) onStart({ rules, players: selectedPlayers, legs: [[]], draft: [] });
     }}>
       <section className="panel darts-panel" aria-labelledby="darts-rules-heading">
         <h2 id="darts-rules-heading">Zasady gry</h2>
@@ -106,16 +101,16 @@ export function DartsSetup({ activeProfile, profiles, previousGame, onStart, onR
           <input id="darts-guest" value={guestName} maxLength={40} placeholder="Imię lub pseudonim"
             onChange={(event) => { setGuestName(event.target.value); setGuestError(''); }}
             onKeyDown={(event) => {
-              if (event.key === 'Enter' && !event.nativeEvent.isComposing) { event.preventDefault(); addGuest(); }
+              if (event.key === 'Enter' && !event.nativeEvent.isComposing) { event.preventDefault(); void addGuest(); }
             }} />
-          <button type="button" className="darts-button" onClick={addGuest} disabled={!guestName.trim()}>Dodaj gracza</button>
+          <button type="button" className="darts-button" onClick={() => void addGuest()} disabled={!guestName.trim() || addingGuest || saving}>Dodaj gracza</button>
         </div>
         {guestError && <p className="darts-error" role="alert">{guestError}</p>}
       </section>
 
       <div className="darts-setup-actions">
-        {previousGame && <button className="darts-button" type="button" onClick={onResume}>Wróć do gry</button>}
-        <button className="darts-button darts-primary" type="submit" disabled={!selectedPlayers.length}>Rozpocznij grę</button>
+        <button className="darts-button" type="button" onClick={onBack} disabled={saving || addingGuest}>Wróć</button>
+        <button className="darts-button darts-primary" type="submit" disabled={!selectedPlayers.length || saving || addingGuest}>Rozpocznij grę</button>
       </div>
     </form>
   );

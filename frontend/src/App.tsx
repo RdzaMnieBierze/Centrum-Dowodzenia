@@ -240,7 +240,7 @@ export default function App() {
       {view === 'workout' && (workout ? <WorkoutView date={selectedDate} month={month} calendarDays={calendarDays} exercises={exercises} workout={workout} onDateChange={selectDate} onMonthChange={changeMonth} onRefresh={refresh} onExerciseCreated={(exercise) => setExercises((current) => [...current, exercise])} onNotice={showNotice} /> : <div className="loading-screen section-loading">Ładowanie treningu…</div>)}
       {view === 'notes' && <NotesView profileId={activeProfile.id} profileUsername={activeProfile.username} onNotice={showNotice} refreshToken={realtimeVersion} />}
       {view === 'darts' && <Suspense fallback={<div className="loading-screen section-loading">Ładowanie Darta…</div>}>
-        <DartsView key={activeProfile.id} activeProfile={activeProfile} profiles={profiles} />
+        <DartsView key={activeProfile.id} activeProfile={activeProfile} />
       </Suspense>}
       {notice && <div className={`toast show${notice.error ? ' error' : ''}`}>{notice.message}</div>}
     </div>

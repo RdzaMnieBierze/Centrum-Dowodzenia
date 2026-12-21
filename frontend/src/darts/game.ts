@@ -142,7 +142,7 @@ export function replayGame(game: DartsGame) {
   if (game.draft.length && (!leg.next || scoreVisit(game.rules, leg.next, game.draft).dartsUsed !== game.draft.length)) {
     return null;
   }
-  return { leg, totals, finished: !leg.next && legs.length === game.rules.legCount };
+  return { leg, legs, totals, finished: !leg.next && legs.length === game.rules.legCount };
 }
 
 export function average(points: number, dartsThrown: number) {
@@ -155,7 +155,7 @@ export function dartLabel(dart: Dart) {
   return `${dart.multiplier === 2 ? 'D' : dart.multiplier === 3 ? 'T' : ''}${dart.field}`;
 }
 
-function isDart(dart: Dart) {
+export function isDart(dart: Dart) {
   return dart && (dart.field === 0 || DART_FIELDS.includes(dart.field)) && [1, 2, 3].includes(dart.multiplier)
     && (dart.field !== 0 || dart.multiplier === 1) && (dart.field !== 25 || dart.multiplier !== 3);
 }

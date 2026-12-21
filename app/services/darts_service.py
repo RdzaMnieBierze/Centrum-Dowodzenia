@@ -1,0 +1,114 @@
+from collections.abc import Callable
+from datetime import datetime, timezone
+from unicodedata import normalize
+from uuid import NAMESPACE_URL, uuid5
+
+from app.models.darts import (
+    DartsGame, DartsMatch, DartsMatchWrite, DartsPlayer, match_winners, replay_game, validate_match_edit,
+)
+from app.services.darts_storage import FirestoreDartsStorage, SQLiteDartsStorage
+
+
+class DartsMatchNotFound(Exception):
+    pass
+
+
+class DartsMatchChanged(Exception):
+    pass
+
+
+def list_darts_profiles(users, firebase=None):
+    profiles = users.list_workout_profiles()
+    if firebase is not None:
+        member_profiles = {
+            str(member.to_dict().get("profile_id"))
+            for member in firebase.household.collection("members").select(["profile_id"]).stream()
+        }
+        profiles = [profile for profile in profiles if str(profile["id"]) in member_profiles]
+    return [DartsPlayer(id=f'profile:{profile["id"]}', name=profile["username"]) for profile in profiles]
+
+
+class DartsService:
+    def __init__(
+        self,
+        store: FirestoreDartsStorage | SQLiteDartsStorage,
+        profiles: Callable[[], list[DartsPlayer]],
+    ):
+        self.store = store
+        self.profiles = profiles
+
+    def list_players(self):
+        guests = sorted(self.store.list_guests(), key=lambda guest: guest.name.casefold())
+        return [*self.profiles(), *guests]
+
+    def add_guest(self, name: str):
+        name = " ".join(normalize("NFC", name).split())
+        if not name:
+            raise ValueError("Podaj imię lub pseudonim gościa")
+        guest_id = uuid5(NAMESPACE_URL, "centrum-darts-guest:" + name.casefold()).hex
+        return self.store.add_guest(DartsPlayer(id=f"guest:{guest_id}", name=name))
+
+    def list_matches(self, profile_id: str):
+        return sorted(self.store.list_matches(profile_id), key=lambda match: match.updated_at, reverse=True)
+
+    @staticmethod
+    def _accessible(match: DartsMatch | None, profile_id: str) -> DartsMatch:
+        if not match or profile_id not in match.viewer_ids:
+            raise DartsMatchNotFound()
+        return match
+
+    def get_match(self, profile_id: str, match_id: str):
+        return self._accessible(self.store.get_match(match_id), profile_id)
+
+    def save_match(self, profile_id: str, match_id: str, body: DartsMatchWrite):
+        roster = {player.id: player for player in self.list_players()} if body.revision == 0 else {}
+        now = datetime.now(timezone.utc).isoformat(timespec="milliseconds")
+
+        def update(current: DartsMatch | None):
+            if current is None:
+                if body.revision != 0:
+                    raise DartsMatchNotFound()
+                if any(player_id not in roster for player_id in body.playerIds):
+                    raise ValueError("Wybierz graczy z listy Darta")
+                players = [roster[player_id] for player_id in body.playerIds]
+                viewer_ids = sorted({profile_id, *(player.id.removeprefix("profile:") for player in players if player.id.startswith("profile:"))})
+            else:
+                current = self._accessible(current, profile_id)
+                players, viewer_ids = current.game.players, current.viewer_ids
+                if body.rules != current.game.rules or body.playerIds != [player.id for player in players]:
+                    raise ValueError("Skład i zasady trwającego meczu są stałe")
+
+            game = DartsGame(rules=body.rules, players=players, legs=body.legs)
+            if current and current.game == game:
+                return current
+            if current and current.revision != body.revision:
+                raise DartsMatchChanged()
+
+            legs = replay_game(game)
+            old_legs = replay_game(current.game) if current else []
+            if current:
+                validate_match_edit(current.game, game, old_legs, legs)
+            completed = sum(leg.next_player is None for leg in legs)
+            finished = completed == game.rules.legCount
+            leg_dates = []
+            for index, leg in enumerate(legs):
+                if leg.next_player is not None or not current:
+                    leg_dates.append(None)
+                elif index < len(old_legs) and old_legs[index].next_player is None:
+                    leg_dates.append(current.leg_finished_at[index])
+                else:
+                    leg_dates.append(now)
+            return DartsMatch(
+                id=match_id,
+                revision=current.revision + 1 if current else 1,
+                viewer_ids=viewer_ids,
+                game=game,
+                created_at=current.created_at if current else now,
+                updated_at=now,
+                leg_finished_at=leg_dates,
+                completed_legs=completed,
+                finished_at=((current.finished_at if current else None) or now) if finished else None,
+                winner_ids=match_winners(legs) if finished else [],
+            )
+
+        return self.store.update_match(match_id, update)

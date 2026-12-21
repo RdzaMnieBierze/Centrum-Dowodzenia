@@ -1,0 +1,64 @@
+import type { DartsMatchSummary } from './types';
+
+const dateFormat = new Intl.DateTimeFormat('pl-PL', { dateStyle: 'medium', timeStyle: 'short' });
+
+type Props = {
+  matches: DartsMatchSummary[];
+  busy: boolean;
+  canStart: boolean;
+  canImport: boolean;
+  onStart: () => void;
+  onImport: () => void;
+  onOpen: (id: string) => void;
+  onRefresh: () => void;
+};
+
+export function DartsLobby({ matches, busy, canStart, canImport, onStart, onImport, onOpen, onRefresh }: Props) {
+  const sections = [
+    { title: 'W trakcie', matches: matches.filter((match) => !match.finished_at) },
+    { title: 'Zakończone mecze', matches: matches.filter((match) => match.finished_at) },
+  ];
+  return (
+    <>
+      <section className="panel darts-panel">
+        <div className="darts-board-head darts-lobby-actions">
+          <h2>Mecze</h2>
+          <div className="darts-action-group">
+            <button type="button" className="darts-button" onClick={onRefresh} disabled={busy}>Odśwież</button>
+            <button type="button" className="darts-button darts-primary" onClick={onStart} disabled={busy || !canStart}>Nowy mecz</button>
+          </div>
+        </div>
+        {canImport && <div className="darts-lobby-actions darts-board-head">
+          <p className="darts-muted">W tej przeglądarce jest wcześniejsza gra.</p>
+          <button type="button" className="darts-button" onClick={onImport} disabled={busy || !canStart}>Przenieś do Centrum</button>
+        </div>}
+        {sections.map((section) => (
+          <section className="darts-match-section" key={section.title}>
+            <h3>{section.title}</h3>
+            {section.matches.length ? (
+              <ul className="darts-match-list">
+                {section.matches.map((match) => {
+                  const winners = match.players.filter((player) => match.winner_ids.includes(player.id)).map(({ name }) => name).join(', ');
+                  return <li key={match.id}>
+                    <button className="darts-button darts-match-link" type="button" disabled={busy} onClick={() => onOpen(match.id)}>
+                      <span>
+                        <strong>{match.players.map(({ name }) => name).join(' · ')}</strong>
+                        <small>{dateFormat.format(new Date(match.updated_at))}</small>
+                      </span>
+                      <span>
+                        <strong>{match.rules.startScore}</strong>
+                        <small>{match.finished_at
+                          ? (match.winner_ids.length > 1 ? `Remis · ${winners}` : winners)
+                          : `Leg ${match.current_leg} z ${match.rules.legCount}`}</small>
+                      </span>
+                    </button>
+                  </li>;
+                })}
+              </ul>
+            ) : <p className="darts-muted">Brak meczów.</p>}
+          </section>
+        ))}
+      </section>
+    </>
+  );
+}

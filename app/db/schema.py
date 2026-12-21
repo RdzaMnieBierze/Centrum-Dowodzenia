@@ -131,6 +131,16 @@ class DatabaseInitializer:
                     app_order TEXT NOT NULL
                 );
 
+                CREATE TABLE IF NOT EXISTS darts_guests (
+                    id TEXT PRIMARY KEY,
+                    name TEXT NOT NULL
+                );
+
+                CREATE TABLE IF NOT EXISTS darts_matches (
+                    id TEXT PRIMARY KEY,
+                    payload TEXT NOT NULL
+                );
+
                 """
             )
             self._migrate_existing_schema(db)

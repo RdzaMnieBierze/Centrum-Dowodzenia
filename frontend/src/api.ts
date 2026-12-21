@@ -13,12 +13,20 @@ import type {
   WorkoutDay,
   EntityId,
 } from './types';
+import type { DartsPlayer } from './darts/game';
+import type { DartsMatch, DartsMatchSummary, DartsMatchWrite } from './darts/types';
 
 const apiBaseUrl = (import.meta.env.VITE_API_URL ?? '').replace(/\/$/, '');
 let accessToken: string | null = null;
 
 export function setAccessToken(token: string | null) {
   accessToken = token;
+}
+
+export class ApiError extends Error {
+  constructor(message: string, readonly status: number) {
+    super(message);
+  }
 }
 
 async function request<T>(url: string, options: RequestInit = {}): Promise<T> {
@@ -32,7 +40,8 @@ async function request<T>(url: string, options: RequestInit = {}): Promise<T> {
   });
   const body = await response.json().catch(() => ({}));
   if (!response.ok) {
-    throw new Error(body.detail ?? `Żądanie nie powiodło się (${response.status})`);
+    const message = typeof body.detail === 'string' ? body.detail : `Żądanie nie powiodło się (${response.status})`;
+    throw new ApiError(message, response.status);
   }
   return body as T;
 }
@@ -55,6 +64,17 @@ export const api = {
     body: JSON.stringify({ name, tracking_type: trackingType }),
   }),
   dashboardPreferences: () => request<DashboardPreferences>('/api/dashboard/preferences'),
+  dartsPlayers: () => request<DartsPlayer[]>('/api/darts/players'),
+  createDartsGuest: (name: string) => request<DartsPlayer>('/api/darts/guests', {
+    method: 'POST',
+    body: JSON.stringify({ name }),
+  }),
+  dartsMatches: () => request<DartsMatchSummary[]>('/api/darts/matches'),
+  dartsMatch: (id: string) => request<DartsMatch>('/api/darts/matches/' + id),
+  saveDartsMatch: (id: string, body: DartsMatchWrite) => request<DartsMatch>('/api/darts/matches/' + id, {
+    method: 'PUT',
+    body: JSON.stringify(body),
+  }),
   saveDashboardOrder: (order: string[]) => request<DashboardPreferences>('/api/dashboard/preferences/order', {
     method: 'PUT',
     body: JSON.stringify({ order }),

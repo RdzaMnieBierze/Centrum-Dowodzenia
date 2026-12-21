@@ -1,0 +1,57 @@
+from collections.abc import Callable
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, HTTPException, Path
+
+from app.models.darts import DartsGuestRequest, DartsMatchWrite
+from app.services.darts_service import DartsMatchChanged, DartsMatchNotFound, DartsService
+
+
+MatchId = Annotated[str, Path(pattern=r"^[a-f0-9]{32}$")]
+
+
+def darts_router(service: DartsService, active_profile_id: Callable):
+    router = APIRouter(tags=["darts"])
+
+    @router.get("/darts/players")
+    def players(profile_id: str | int = Depends(active_profile_id)):
+        return service.list_players()
+
+    @router.post("/darts/guests", status_code=201)
+    def add_guest(body: DartsGuestRequest, profile_id: str | int = Depends(active_profile_id)):
+        try:
+            return service.add_guest(body.name)
+        except ValueError as error:
+            raise HTTPException(status_code=400, detail=str(error)) from error
+
+    @router.get("/darts/matches")
+    def matches(profile_id: str | int = Depends(active_profile_id)):
+        return [
+            {
+                **match.model_dump(exclude={"game", "viewer_ids", "leg_finished_at"}),
+                "players": match.game.players,
+                "rules": match.game.rules,
+                "current_leg": len(match.game.legs),
+            }
+            for match in service.list_matches(str(profile_id))
+        ]
+
+    @router.get("/darts/matches/{match_id}")
+    def match(match_id: MatchId, profile_id: str | int = Depends(active_profile_id)):
+        try:
+            return service.get_match(str(profile_id), match_id).model_dump(exclude={"viewer_ids"})
+        except DartsMatchNotFound as error:
+            raise HTTPException(status_code=404, detail="Nie znaleziono meczu") from error
+
+    @router.put("/darts/matches/{match_id}")
+    def save_match(match_id: MatchId, body: DartsMatchWrite, profile_id: str | int = Depends(active_profile_id)):
+        try:
+            return service.save_match(str(profile_id), match_id, body).model_dump(exclude={"viewer_ids"})
+        except DartsMatchNotFound as error:
+            raise HTTPException(status_code=404, detail="Nie znaleziono meczu") from error
+        except DartsMatchChanged as error:
+            raise HTTPException(status_code=409, detail="W międzyczasie zapisano inną wersję meczu. Wczytaj aktualny wynik.") from error
+        except ValueError as error:
+            raise HTTPException(status_code=400, detail=str(error)) from error
+
+    return router

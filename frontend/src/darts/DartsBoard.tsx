@@ -1,11 +1,13 @@
 import { useState } from 'react';
 import { DartsKeypad } from './DartsKeypad';
-import { average, dartLabel, replayGame, scoreVisit, suggestCheckout, type DartsGame } from './game';
+import { average, dartLabel, replayGame, scoreVisit, suggestCheckout, type Dart, type DartsGame } from './game';
 
 type Props = {
   game: DartsGame;
   progress: NonNullable<ReturnType<typeof replayGame>>;
-  onChange: (game: DartsGame) => void;
+  disabled: boolean;
+  onSave: (game: DartsGame) => void;
+  onDraftChange: (draft: Dart[]) => void;
   onSetup: () => void;
 };
 
@@ -16,23 +18,25 @@ function displayAverage(points: number, darts: number) {
   return value === null ? '—' : averageFormat.format(value);
 }
 
-export function DartsBoard({ game, progress, onChange, onSetup }: Props) {
+export function DartsBoard({ game, progress, disabled, onSave, onDraftChange, onSetup }: Props) {
   const [correctionError, setCorrectionError] = useState('');
+  const [historyIndex, setHistoryIndex] = useState<number | null>(null);
   const { leg, totals, finished } = progress;
   const { rules, draft, legs } = game;
   const currentTurns = legs[legs.length - 1];
+  const visibleLeg = progress.legs[historyIndex ?? legs.length - 1] ?? leg;
   const next = leg.next;
   const preview = next && scoreVisit(rules, next, draft);
 
   function saveVisit() {
-    if (!next || !preview || (draft.length < 3 && preview.outcome === 'scored')) return;
+    if (disabled || !next || !preview || (draft.length < 3 && preview.outcome === 'scored')) return;
     const updatedTurns = [...currentTurns, { playerId: next.player.id, darts: draft }];
-    onChange({ ...game, legs: [...legs.slice(0, -1), updatedTurns], draft: [] });
+    onSave({ ...game, legs: [...legs.slice(0, -1), updatedTurns], draft: [] });
     setCorrectionError('');
   }
 
   function removeVisit(index: number) {
-    if (draft.length) return;
+    if (disabled || draft.length || visibleLeg !== leg) return;
     const updatedTurns = currentTurns.filter((_, turnIndex) => turnIndex !== index);
     const updatedGame = { ...game, legs: [...legs.slice(0, -1), updatedTurns] };
     if (!replayGame(updatedGame)) {
@@ -40,13 +44,14 @@ export function DartsBoard({ game, progress, onChange, onSetup }: Props) {
       return;
     }
     if (!window.confirm(`Usunąć kolejkę gracza ${leg.visits[index].player.name}?`)) return;
-    onChange(updatedGame);
+    onSave(updatedGame);
     setCorrectionError('');
   }
 
   function nextLeg() {
-    if (next || finished) return;
-    onChange({ ...game, legs: [...legs, []], draft: [] });
+    if (disabled || next || finished) return;
+    onSave({ ...game, legs: [...legs, []], draft: [] });
+    setHistoryIndex(null);
     setCorrectionError('');
   }
 
@@ -61,7 +66,7 @@ export function DartsBoard({ game, progress, onChange, onSetup }: Props) {
             <p className="eyebrow">X01 · {rules.startScore}{rules.doubleIn && ' · Double-in'}{rules.doubleOut && ' · Double-out'}</p>
             <h2 id="darts-score-heading">Leg {legs.length} z {rules.legCount}</h2>
           </div>
-          <button type="button" className="darts-button" onClick={onSetup}>Nowa gra</button>
+          <button type="button" className="darts-button" onClick={onSetup} disabled={disabled}>Nowa gra</button>
         </div>
         <div className="darts-score-grid">
           {leg.scores.map((score, index) => {
@@ -96,7 +101,7 @@ export function DartsBoard({ game, progress, onChange, onSetup }: Props) {
               <h2 id="darts-turn-heading">Kolejka · {next.player.name}</h2>
               <DartsKeypad key={`${legs.length}:${leg.visits.length}`} draft={draft} points={preview.points}
                 remaining={preview.remaining} outcome={preview.outcome} checkout={suggestCheckout(rules, preview, 3 - draft.length)}
-                onDraftChange={(darts) => onChange({ ...game, draft: darts })} onSave={saveVisit} />
+                disabled={disabled} onDraftChange={onDraftChange} onSave={saveVisit} />
             </>
           ) : (
             <div className="darts-result" role="status">
@@ -104,7 +109,7 @@ export function DartsBoard({ game, progress, onChange, onSetup }: Props) {
               <p>{finished
                 ? (winners.length > 1 ? `Remis · ${winners.join(', ')}` : `Wygrywa ${winners[0]}`)
                 : `Leg wygrywa ${leg.finishOrder[0].name}.`}</p>
-              <button className="darts-button darts-primary" type="button" onClick={finished ? onSetup : nextLeg}>
+              <button className="darts-button darts-primary" type="button" onClick={finished ? onSetup : nextLeg} disabled={disabled}>
                 {finished ? 'Zagraj ponownie' : 'Rozpocznij kolejny leg'}
               </button>
             </div>
@@ -112,12 +117,21 @@ export function DartsBoard({ game, progress, onChange, onSetup }: Props) {
         </section>
 
         <section className="panel darts-panel" aria-labelledby="darts-history-heading">
-          <h2 id="darts-history-heading">Kolejki w legu</h2>
+          <div className="darts-board-head">
+            <h2 id="darts-history-heading">Kolejki w legu</h2>
+            {legs.length > 1 && <select className="darts-leg-select" aria-label="Leg w historii"
+              value={historyIndex ?? legs.length - 1} onChange={(event) => {
+                const index = Number(event.target.value);
+                setHistoryIndex(index === legs.length - 1 ? null : index);
+              }}>
+              {legs.map((_, index) => <option key={index} value={index}>Leg {index + 1}</option>)}
+            </select>}
+          </div>
           {correctionError && <p className="darts-error" role="alert">{correctionError}</p>}
-          {!leg.visits.length ? <p className="darts-muted">Pierwsza kolejka pojawi się po zapisaniu lotek.</p> : (
+          {!visibleLeg.visits.length ? <p className="darts-muted">Pierwsza kolejka pojawi się po zapisaniu lotek.</p> : (
             <ol className="darts-history" reversed>
-              {[...leg.visits].reverse().map((visit, row) => {
-                const index = leg.visits.length - row - 1;
+              {[...visibleLeg.visits].reverse().map((visit, row) => {
+                const index = visibleLeg.visits.length - row - 1;
                 return (
                   <li key={index}>
                     <div className="darts-history-copy">
@@ -128,9 +142,9 @@ export function DartsBoard({ game, progress, onChange, onSetup }: Props) {
                       <strong>{visit.points} pkt</strong>
                       {visit.outcome !== 'scored' && <span>{visit.outcome === 'bust' ? 'Bust' : 'Zamknięcie'}</span>}
                     </div>
-                    <button className="darts-button darts-remove" type="button" disabled={draft.length > 0}
+                    {visibleLeg === leg && <button className="darts-button darts-remove" type="button" disabled={disabled || draft.length > 0}
                       aria-label={`Usuń kolejkę ${index + 1} gracza ${visit.player.name}`}
-                      onClick={() => removeVisit(index)}>Usuń</button>
+                      onClick={() => removeVisit(index)}>Usuń</button>}
                   </li>
                 );
               })}

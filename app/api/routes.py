@@ -3,6 +3,7 @@ from datetime import datetime, timezone
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import JSONResponse
 
+from app.api.darts import darts_router
 from app.config import settings
 from app.db.database import Database
 from app.firebase import FirebaseContext
@@ -23,6 +24,8 @@ from app.models.schemas import (
 from app.services.profile_service import ProfileService
 from app.services.notes_service import NotesService
 from app.services.dashboard_service import DashboardService
+from app.services.darts_service import DartsService, list_darts_profiles
+from app.services.darts_storage import FirestoreDartsStorage, SQLiteDartsStorage
 from app.services.auth_service import AuthService
 from app.services.statistics_service import ExerciseStatsService
 from app.services.user_service import UserService
@@ -49,6 +52,7 @@ if is_firestore:
     dashboard_service = FirestoreDashboardService(firebase_context)
     statistics_service = FirestoreExerciseStatsService(firebase_context, user_service)
     auth_service = FirebaseAuthService(firebase_context)
+    darts_storage = FirestoreDartsStorage(firebase_context)
 else:
     database = Database()
     user_service = UserService(database)
@@ -58,6 +62,7 @@ else:
     dashboard_service = DashboardService(database)
     statistics_service = ExerciseStatsService(database)
     auth_service = AuthService(database)
+    darts_storage = SQLiteDartsStorage(database)
 
 
 def authenticated_session(request: Request):
@@ -85,6 +90,12 @@ def active_profile(request: Request):
 
 def handle_value_error(error: ValueError):
     raise HTTPException(status_code=400, detail=str(error)) from error
+
+
+router.include_router(darts_router(
+    DartsService(darts_storage, lambda: list_darts_profiles(user_service, firebase_context if is_firestore else None)),
+    active_profile_id,
+))
 
 
 @router.get("/status")
