@@ -88,6 +88,8 @@
 .darts-draft-empty { border: 1px dashed #47506b; border-radius: 12px; color: var(--muted); font-size: .84rem; }
 .darts-draft-hit { background: #483140; }
 .darts-draft-hit span { color: #ffc2ba; font-size: 1.1em; }
+.darts-keypad-heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 8px; color: var(--muted); font-size: .82rem; font-weight: 650; }
+.darts-checkout strong { margin-left: 4px; color: #ffc2ba; }
 .darts-pad { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
 .darts-pad .darts-button { padding-inline: 4px; font-size: 1rem; }
 .darts-bull { grid-column: span 2; }

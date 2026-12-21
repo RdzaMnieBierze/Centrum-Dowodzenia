@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { average, parseDartsGame, replayGame, scoreVisit } from '../src/darts/game.ts';
+import { average, parseDartsGame, replayGame, scoreVisit, suggestCheckout } from '../src/darts/game.ts';
 
 const rules = { startScore: 301, legCount: 3, doubleIn: false, doubleOut: true, legEnd: 'first' };
 const antek = { id: 'antek', name: 'Antek' };
@@ -30,6 +30,26 @@ test('bust restores the score for the visit and counts darts actually thrown', (
 test('bull is a double-out and straight-out allows a single finish', () => {
   assert.equal(scoreVisit(rules, { remaining: 50, opened: true }, [dart(25, 2)]).outcome, 'checkout');
   assert.equal(scoreVisit({ ...rules, doubleOut: false }, { remaining: 1, opened: true }, [dart(1)]).outcome, 'checkout');
+});
+
+test('checkout suggestions follow the draft and use only darts left in the visit', () => {
+  const checkout = (draft) => suggestCheckout(rules, scoreVisit(rules, { remaining: 100, opened: true }, draft), 3 - draft.length);
+  assert.deepEqual(checkout([]), [t20, d20]);
+  assert.deepEqual(checkout([t20]), [d20]);
+  assert.deepEqual(checkout([dart(20), t20]), [dart(10, 2)]);
+  assert.equal(checkout([miss, miss]), null);
+  assert.deepEqual(checkout([miss]), [t20, d20]);
+  assert.equal(checkout([t20, d20]), null);
+});
+
+test('checkout suggestions respect game rules, including busts and the bull', () => {
+  const checkout = (remaining, options = rules, opened = true, draft = []) =>
+    suggestCheckout(options, scoreVisit(options, { remaining, opened }, draft), 3 - draft.length);
+  assert.deepEqual(checkout(170), [t20, t20, dart(25, 2)]);
+  assert.equal(checkout(169), null);
+  assert.equal(checkout(20, rules, true, [t20]), null);
+  assert.deepEqual(checkout(20, { ...rules, doubleOut: false }), [dart(20)]);
+  assert.deepEqual(checkout(20, { ...rules, doubleIn: true, doubleOut: false }, false), [dart(10, 2)]);
 });
 
 test('the first finish ends a leg and the next leg rotates the starter', () => {

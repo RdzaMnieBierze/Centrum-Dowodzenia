@@ -6,13 +6,14 @@ type Props = {
   points: number;
   remaining: number;
   outcome: 'scored' | 'bust' | 'checkout';
+  checkout: Dart[] | null;
   onDraftChange: (draft: Dart[]) => void;
   onSave: () => void;
 };
 
 const multipliers = [1, 2, 3] as const;
 
-export function DartsKeypad({ draft, points, remaining, outcome, onDraftChange, onSave }: Props) {
+export function DartsKeypad({ draft, points, remaining, outcome, checkout, onDraftChange, onSave }: Props) {
   const [multiplier, setMultiplier] = useState<Multiplier>(1);
   const ready = draft.length === 3 || outcome !== 'scored';
 
@@ -37,15 +38,20 @@ export function DartsKeypad({ draft, points, remaining, outcome, onDraftChange, 
         })}
       </div>
 
-      <fieldset className="darts-fieldset">
-        <legend>Mnożnik kolejnej lotki</legend>
-        <div className="darts-segments">
+      <div className="darts-fieldset">
+        <div className="darts-keypad-heading">
+          <span id="darts-multiplier-label">Mnożnik lotki</span>
+          <span className="darts-checkout" role="status">
+            {checkout && <>Zejście <strong>{checkout.map(dartLabel).join(' → ')}</strong></>}
+          </span>
+        </div>
+        <div className="darts-segments" role="group" aria-labelledby="darts-multiplier-label">
           {multipliers.map((value) => (
             <button key={value} className="darts-button" type="button" aria-pressed={value === multiplier}
               onClick={() => setMultiplier(value)} disabled={ready}>×{value}</button>
           ))}
         </div>
-      </fieldset>
+      </div>
 
       <div className="darts-pad" role="group" aria-label="Pola tarczy">
         {DART_FIELDS.map((field) => (

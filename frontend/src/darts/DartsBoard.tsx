@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { DartsKeypad } from './DartsKeypad';
-import { average, dartLabel, replayGame, scoreVisit, type DartsGame } from './game';
+import { average, dartLabel, replayGame, scoreVisit, suggestCheckout, type DartsGame } from './game';
 
 type Props = {
   game: DartsGame;
@@ -95,7 +95,7 @@ export function DartsBoard({ game, progress, onChange, onSetup }: Props) {
             <>
               <h2 id="darts-turn-heading">Kolejka · {next.player.name}</h2>
               <DartsKeypad key={`${legs.length}:${leg.visits.length}`} draft={draft} points={preview.points}
-                remaining={preview.remaining} outcome={preview.outcome}
+                remaining={preview.remaining} outcome={preview.outcome} checkout={suggestCheckout(rules, preview, 3 - draft.length)}
                 onDraftChange={(darts) => onChange({ ...game, draft: darts })} onSave={saveVisit} />
             </>
           ) : (

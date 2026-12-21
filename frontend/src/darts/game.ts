@@ -60,6 +60,38 @@ export function scoreVisit(rules: DartsRules, score: Pick<PlayerScore, 'remainin
   return { remaining, opened, points: score.remaining - remaining, dartsUsed: darts.length, outcome: 'scored' };
 }
 
+const checkoutFields = [...DART_FIELDS.filter((field) => field !== 25).reverse(), 25];
+const checkoutDarts = ([1, 3, 2] as const).flatMap((multiplier) =>
+  checkoutFields.filter((field) => field !== 25 || multiplier !== 3).map((field) => ({ field, multiplier })),
+);
+
+export function suggestCheckout(rules: DartsRules, preview: Visit, dartsLeft: number): Dart[] | null {
+  const maxFinish = rules.doubleOut ? 50 : 60;
+
+  function findRoute(score: Visit, limit: number): Dart[] | null {
+    if (score.remaining > (limit - 1) * 60 + maxFinish) return null;
+    for (const dart of checkoutDarts) {
+      if (!score.opened && dart.multiplier !== 2) continue;
+      if (limit === 1 && dart.field * dart.multiplier !== score.remaining) continue;
+
+      const next = scoreVisit(rules, score, [dart]);
+      if (next.outcome === 'checkout') return [dart];
+      if (limit > 1 && next.outcome === 'scored') {
+        const rest = findRoute(next, limit - 1);
+        if (rest) return [dart, ...rest];
+      }
+    }
+    return null;
+  }
+
+  if (preview.outcome !== 'scored') return null;
+  for (let limit = 1; limit <= dartsLeft; limit += 1) {
+    const route = findRoute(preview, limit);
+    if (route) return route;
+  }
+  return null;
+}
+
 function replayLeg(game: DartsGame, legIndex: number): Leg | null {
   const { players, rules } = game;
   const scores: PlayerScore[] = players.map((player) => ({
