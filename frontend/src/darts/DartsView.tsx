@@ -4,6 +4,7 @@ import type { Profile } from '../types';
 import { DartsBoard } from './DartsBoard';
 import { DartsLobby } from './DartsLobby';
 import { DartsSetup } from './DartsSetup';
+import { DartsStatsView } from './DartsStatsView';
 import { dartLabel, replayGame, type Dart, type DartsGame, type DartsPlayer } from './game';
 import { clearLegacyGame, lastMatchId, legacyMatchId, newMatchId, readLegacyGame, rememberMatch, storeDraft, storedDraft } from './session';
 import type { DartsMatch, DartsMatchSummary } from './types';
@@ -17,7 +18,7 @@ function message(error: unknown) {
 
 export default function DartsView({ activeProfile }: { activeProfile: Profile }) {
   const profile = String(activeProfile.id);
-  const [screen, setScreen] = useState<'lobby' | 'setup' | 'board'>('lobby');
+  const [screen, setScreen] = useState<'lobby' | 'setup' | 'board' | 'stats'>('lobby');
   const [players, setPlayers] = useState<DartsPlayer[]>([]);
   const [matches, setMatches] = useState<DartsMatchSummary[]>([]);
   const [match, setMatch] = useState<DartsMatch | null>(null);
@@ -172,7 +173,7 @@ export default function DartsView({ activeProfile }: { activeProfile: Profile })
     <main className="darts-page">
       <header className="darts-heading">
         <h1>Dart</h1>
-        {screen === 'board' && <button className="darts-button" type="button" onClick={showLobby} disabled={loading || saving}>Lista meczów</button>}
+        {(screen === 'board' || screen === 'stats') && <button className="darts-button" type="button" onClick={showLobby} disabled={loading || saving}>Lista meczów</button>}
       </header>
       {saving && <p className="darts-muted" role="status">Zapisywanie meczu…</p>}
       {notice && <p className="darts-muted" role="status">{notice}</p>}
@@ -183,7 +184,9 @@ export default function DartsView({ activeProfile }: { activeProfile: Profile })
         {(retry || conflict) && screen !== 'board' && <button className="darts-button" type="button" onClick={showLobby} disabled={loading || saving}>Pokaż mecze</button>}
       </div>}
       {screen === 'lobby' && <DartsLobby matches={matches} busy={blocked} canStart={players.length > 0} canImport={!!legacy}
-        onStart={() => setScreen('setup')} onImport={() => void importLegacy()} onOpen={(id) => void openMatch(id)} onRefresh={() => void loadLobby()} />}
+        onStart={() => setScreen('setup')} onImport={() => void importLegacy()} onOpen={(id) => void openMatch(id)} onRefresh={() => void loadLobby()}
+        onStatistics={() => { setScreen('stats'); window.scrollTo(0, 0); }} />}
+      {screen === 'stats' && <DartsStatsView onOpenMatch={(id) => void openMatch(id)} />}
       {screen === 'setup' && <DartsSetup players={players} previousGame={game} saving={blocked}
         onAddGuest={addGuest} onStart={(next) => void save({ id: newMatchId(), revision: 0, game: next })} onBack={showLobby} />}
       {screen === 'board' && match && game && progress && <DartsBoard key={match.id} game={game} progress={progress}

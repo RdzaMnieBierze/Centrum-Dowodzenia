@@ -11,9 +11,10 @@ type Props = {
   onImport: () => void;
   onOpen: (id: string) => void;
   onRefresh: () => void;
+  onStatistics: () => void;
 };
 
-export function DartsLobby({ matches, busy, canStart, canImport, onStart, onImport, onOpen, onRefresh }: Props) {
+export function DartsLobby({ matches, busy, canStart, canImport, onStart, onImport, onOpen, onRefresh, onStatistics }: Props) {
   const sections = [
     { title: 'W trakcie', matches: matches.filter((match) => !match.finished_at) },
     { title: 'Zakończone mecze', matches: matches.filter((match) => match.finished_at) },
@@ -25,6 +26,7 @@ export function DartsLobby({ matches, busy, canStart, canImport, onStart, onImpo
           <h2>Mecze</h2>
           <div className="darts-action-group">
             <button type="button" className="darts-button" onClick={onRefresh} disabled={busy}>Odśwież</button>
+            <button type="button" className="darts-button" onClick={onStatistics} disabled={busy}>Moje statystyki</button>
             <button type="button" className="darts-button darts-primary" onClick={onStart} disabled={busy || !canStart}>Nowy mecz</button>
           </div>
         </div>

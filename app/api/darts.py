@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, Path
 
 from app.models.darts import DartsGuestRequest, DartsMatchWrite
 from app.services.darts_service import DartsMatchChanged, DartsMatchNotFound, DartsService
+from app.services.darts_statistics import darts_statistics
 
 
 MatchId = Annotated[str, Path(pattern=r"^[a-f0-9]{32}$")]
@@ -53,5 +54,9 @@ def darts_router(service: DartsService, active_profile_id: Callable):
             raise HTTPException(status_code=409, detail="W międzyczasie zapisano inną wersję meczu. Wczytaj aktualny wynik.") from error
         except ValueError as error:
             raise HTTPException(status_code=400, detail=str(error)) from error
+
+    @router.get("/profile/darts")
+    def profile_statistics(profile_id: str | int = Depends(active_profile_id)):
+        return darts_statistics(f"profile:{profile_id}", service.list_matches(str(profile_id)))
 
     return router

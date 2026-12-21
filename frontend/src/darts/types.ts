@@ -24,3 +24,54 @@ export type DartsMatchWrite = {
   playerIds: string[];
   legs: DartsTurn[][];
 };
+
+type DartsScoring = {
+  points: number;
+  darts_thrown: number;
+  average: number | null;
+};
+
+type DartsCounts = DartsScoring & {
+  misses: number;
+  matches: number;
+  matches_finished: number;
+  match_wins: number;
+  match_draws: number;
+  legs_finished: number;
+  leg_wins: number;
+  visits_100: number;
+  visits_140: number;
+  visits_180: number;
+};
+
+type DartsLegScore = DartsScoring & {
+  leg: number;
+  completed: boolean;
+  won: boolean;
+  finished_at: string | null;
+};
+
+type DartsVisitRecord = { match_id: string; leg: number; visit: number; points: number };
+
+export type DartsStatistics = {
+  player_id: string;
+  summary: DartsCounts & {
+    hits: number;
+    hit_rate: number | null;
+    best_leg: (DartsLegScore & { match_id: string }) | null;
+    best_visit: DartsVisitRecord | null;
+    highest_checkout: DartsVisitRecord | null;
+  };
+  by_format: Array<DartsCounts & { start_score: DartsRules['startScore'] }>;
+  fields: Array<{ field: number; single: number; double: number; triple: number; hits: number; percent_of_darts: number | null }>;
+  multipliers: Array<{ multiplier: number; hits: number; percent_of_hits: number | null }>;
+  matches: Array<DartsScoring & {
+    id: string;
+    start_score: DartsRules['startScore'];
+    finished_at: string | null;
+    updated_at: string;
+    won: boolean;
+    draw: boolean;
+    legs: DartsLegScore[];
+  }>;
+};
