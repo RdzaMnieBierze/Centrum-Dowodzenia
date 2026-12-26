@@ -1,10 +1,12 @@
 from collections.abc import Callable
 from datetime import datetime, timezone
+from random import sample, shuffle
 from unicodedata import normalize
 from uuid import NAMESPACE_URL, uuid5
 
 from app.models.darts import (
-    DartsGame, DartsMatch, DartsMatchWrite, DartsPlayer, match_winners, replay_game, validate_match_edit,
+    DART_FIELDS, Dart, DartsGame, DartsMatch, DartsMatchWrite, DartsPlayer, LegDraw,
+    match_winners, replay_game, validate_match_edit,
 )
 from app.services.darts_storage import FirestoreDartsStorage, SQLiteDartsStorage
 
@@ -26,6 +28,24 @@ def list_darts_profiles(users, firebase=None):
         }
         profiles = [profile for profile in profiles if str(profile["id"]) in member_profiles]
     return [DartsPlayer(id=f'profile:{profile["id"]}', name=profile["username"]) for profile in profiles]
+
+
+def draw_leg(mode: str, player_count: int) -> LegDraw:
+    if mode == "colors":
+        colors = ["black", "white"] * ((player_count + 1) // 2)
+        shuffle(colors)
+        return LegDraw(colors=colors[:player_count])
+
+    cards = []
+    for _ in range(player_count):
+        card = [
+            Dart(field=field, multiplier=multiplier)
+            for multiplier, count in ((1, 18), (2, 5), (3, 2))
+            for field in sample(DART_FIELDS if multiplier != 3 else range(1, 21), count)
+        ]
+        shuffle(card)
+        cards.append(card)
+    return LegDraw(cards=cards)
 
 
 class DartsService:
@@ -88,6 +108,12 @@ class DartsService:
                     raise ValueError("Skład i zasady trwającego meczu są stałe")
 
             game = DartsGame(rules=body.rules, players=players, legs=body.legs)
+            if body.rules.mode in ("colors", "bingo"):
+                game.draws = list(current.game.draws) if current else []
+                if len(game.legs) > len(game.draws):
+                    if len(game.legs) != len(game.draws) + 1 or game.legs[-1]:
+                        raise ValueError("Rozpocznij pusty leg, aby wylosować pola graczy")
+                    game.draws.append(draw_leg(body.rules.mode, len(players)))
             if current and current.game == game:
                 return current
             if current and current.revision != body.revision:

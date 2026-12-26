@@ -27,12 +27,14 @@ def _summary(counts: Counter):
 def darts_statistics(player_id: str, matches: list[DartsMatch]):
     totals = Counter()
     by_format = {301: Counter(), 501: Counter(), 701: Counter()}
+    other_modes = {}
     fields = Counter()
     match_history = []
     best_leg = best_visit = best_checkout = None
 
     for match in matches:
         game = match.game
+        mode = game.rules.mode
         if not any(player.id == player_id for player in game.players):
             continue
 
@@ -54,6 +56,8 @@ def darts_statistics(player_id: str, matches: list[DartsMatch]):
                         fields[dart.field, dart.multiplier] += 1
                     else:
                         counts["misses"] += 1
+                if mode != "x01":
+                    continue
                 counts["visits_100"] += int(visit.points >= 100)
                 counts["visits_140"] += int(visit.points >= 140)
                 counts["visits_180"] += int(visit.points == 180)
@@ -68,8 +72,10 @@ def darts_statistics(player_id: str, matches: list[DartsMatch]):
                 **_scoring(leg_points, leg_darts),
                 "leg": index, "completed": completed, "won": leg_won, "finished_at": match.leg_finished_at[index - 1],
             }
+            if mode == "clock":
+                leg_score["time_ms"] = leg.times.get(player_id)
             leg_history.append(leg_score)
-            if completed and leg_darts and (best_leg is None or leg_score["average"] > best_leg["average"]):
+            if mode == "x01" and completed and leg_darts and (best_leg is None or leg_score["average"] > best_leg["average"]):
                 best_leg = {**leg_score, "match_id": match.id}
             counts["points"] += leg_points
             counts["darts_thrown"] += leg_darts
@@ -77,14 +83,19 @@ def darts_statistics(player_id: str, matches: list[DartsMatch]):
             counts["leg_wins"] += int(leg_won)
 
         totals.update(counts)
-        by_format[game.rules.startScore].update(counts)
+        if mode == "x01":
+            by_format[game.rules.startScore].update(counts)
+        else:
+            other_modes.setdefault(mode, Counter()).update(counts)
         match_history.append({
+            "mode": mode,
             "id": match.id, "start_score": game.rules.startScore, "finished_at": match.finished_at,
             "updated_at": match.updated_at, "won": won, "draw": drew,
             **_scoring(counts["points"], counts["darts_thrown"]),
             "legs": leg_history,
         })
 
+    classic = sum(by_format.values(), Counter())
     hits = totals["darts_thrown"] - totals["misses"]
     field_summary = []
     for field in DART_FIELDS:
@@ -103,10 +114,14 @@ def darts_statistics(player_id: str, matches: list[DartsMatch]):
         "player_id": player_id,
         "summary": {
             **_summary(totals), "hits": hits,
+            "points": classic["points"],
+            "average": _scoring(classic["points"], classic["darts_thrown"])["average"],
             "hit_rate": _percentage(hits, totals["darts_thrown"]),
             "best_leg": best_leg, "best_visit": best_visit, "highest_checkout": best_checkout,
         },
         "by_format": [{"start_score": start_score, **_summary(counts)} for start_score, counts in by_format.items()],
+        "other_modes": [{"mode": mode, "matches": counts["matches"], "match_wins": counts["match_wins"]}
+                        for mode, counts in other_modes.items()],
         "fields": field_summary,
         "multipliers": multipliers,
         "matches": match_history,

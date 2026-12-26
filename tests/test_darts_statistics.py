@@ -28,6 +28,22 @@ class DartsStatisticsTests(unittest.TestCase):
     def stats(self, profile_id="1"):
         return darts_statistics(f"profile:{profile_id}", self.darts.list_matches(profile_id))
 
+    def test_clock_wins_and_times_do_not_change_x01_average_or_records(self):
+        steps = [dict(turn(ANTEK), timeMs=1000)] + [
+            dict(turn(ANTEK, dart(i)), timeMs=1000 + i * 800) for i in range(1, 21)
+        ]
+        self.darts.save_match("1", MATCH_ID, write(legs=[steps], players=[ANTEK], mode="clock"))
+        result = self.stats()
+        self.assertEqual(result["summary"]["match_wins"], 1)
+        self.assertEqual(result["summary"]["darts_thrown"], 20)
+        self.assertIsNone(result["summary"]["average"])
+        self.assertIsNone(result["summary"]["highest_checkout"])
+        self.assertIsNone(result["summary"]["best_leg"])
+        self.assertEqual(result["other_modes"], [{"mode": "clock", "matches": 1, "match_wins": 1}])
+        self.assertEqual(result["matches"][0]["legs"][0]["time_ms"], 16000)
+        self.darts.save_match("1", "3" * 32, write(legs=[[OPEN_180]], players=[ANTEK]))
+        self.assertEqual(self.stats()["summary"]["average"], 180)
+
     def test_weighted_average_and_hit_shares_include_busts_misses_and_formats(self):
         visits = [OPEN_180, JULKA_3, turn(ANTEK, T20, T20), turn(JULKA, dart(25), MISS, dart(18, 3)), CLOSE_121]
         self.darts.save_match("1", MATCH_ID, write(legs=[visits]))
