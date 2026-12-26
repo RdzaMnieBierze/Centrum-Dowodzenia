@@ -24,10 +24,14 @@ export function DartsSetup({ players, previousGame, saving, onAddGuest, onStart,
     startScore: 501, legCount: 3, doubleIn: false, doubleOut: true, legEnd: 'first',
   });
   const mode = rules.mode ?? 'x01';
+  const solo = mode === 'clock';
+  const [runnerId, setRunnerId] = useState<string>();
+  const runner = runnerId ?? selected[0] ?? players[0]?.id;
+  const playerIds = solo ? [runner] : selected;
   const [guestName, setGuestName] = useState('');
   const [guestError, setGuestError] = useState('');
   const [addingGuest, setAddingGuest] = useState(false);
-  const selectedPlayers = selected.map((id) => players.find((player) => player.id === id)).filter((player) => player !== undefined);
+  const selectedPlayers = playerIds.map((id) => players.find((player) => player.id === id)).filter((player) => player !== undefined);
 
   async function addGuest() {
     const name = guestName.trim();
@@ -36,7 +40,8 @@ export function DartsSetup({ players, previousGame, saving, onAddGuest, onStart,
     setGuestError('');
     try {
       const player = players.find((item) => item.id.startsWith('guest:') && nameKey(item.name) === nameKey(name)) ?? await onAddGuest(name);
-      setSelected((current) => current.includes(player.id) ? current : [...current, player.id]);
+      if (solo) setRunnerId(player.id);
+      else setSelected((current) => current.includes(player.id) ? current : [...current, player.id]);
       setGuestName('');
     } catch (error) {
       setGuestError(error instanceof Error ? error.message : 'Nie udało się dodać gracza');
@@ -48,7 +53,11 @@ export function DartsSetup({ players, previousGame, saving, onAddGuest, onStart,
   return (
     <form className="darts-setup" onSubmit={(event) => {
       event.preventDefault();
-      if (selectedPlayers.length && !saving && !addingGuest) onStart({ rules, players: selectedPlayers, legs: [[]], draft: [] });
+      if (!selectedPlayers.length || saving || addingGuest) return;
+      onStart({
+        rules: solo ? { ...rules, legCount: 1, legEnd: 'first' } : rules,
+        players: selectedPlayers, legs: [[]], draft: [],
+      });
     }}>
       <section className="panel darts-panel" aria-labelledby="darts-rules-heading">
         <h2 id="darts-rules-heading">Zasady gry</h2>
@@ -61,11 +70,11 @@ export function DartsSetup({ players, previousGame, saving, onAddGuest, onStart,
             ))}
           </div>
         </fieldset>
-        {mode === 'clock' && <p className="darts-muted">
-          Każdy po kolei gra na czas. Trafiaj numery od 1 do 20 w tej kolejności. Wygrywa najkrótszy czas.
+        {solo && <p className="darts-muted">
+          Gra solo na czas. Uruchom stoper i trafiaj kolejno numery od 1 do 20. Trafienie 20 kończy próbę.
         </p>}
         {mode === 'colors' && <p className="darts-muted">
-          W każdym legu losujesz czarne lub białe pola. Punkty dają tylko pojedyncze pola w Twoim kolorze.
+          W każdym legu losujesz czarne lub białe sektory. Liczą się też ich podwójne i potrójne pola.
           Osiągnij lub przekrocz cel.
         </p>}
         {mode === 'bingo' && <p className="darts-muted">
@@ -81,42 +90,48 @@ export function DartsSetup({ players, previousGame, saving, onAddGuest, onStart,
             ))}
           </div>
         </fieldset>}
-        <div className="darts-fields">
-          <label>Maks. legów
-            <select value={rules.legCount} onChange={(event) => setRules({ ...rules, legCount: Number(event.target.value) as DartsRules['legCount'] })}>
-              {LEG_COUNTS.map((count) => <option key={count} value={count}>{count}</option>)}
-            </select>
-          </label>
-          {mode !== 'clock' && <label>Zakończenie lega
-            <select value={rules.legEnd} onChange={(event) => setRules({ ...rules, legEnd: event.target.value === 'all' ? 'all' : 'first' })}>
-              <option value="first">Pierwszy gracz zamknie</option>
-              <option value="all">Wszyscy zamkną</option>
-            </select>
-          </label>}
-        </div>
-        <p className="darts-muted">Best of {rules.legCount} · do {legsToWin(rules.legCount)} {rules.legCount === 1 ? 'wygranego lega' : 'wygranych legów'}</p>
+        {!solo && <>
+          <div className="darts-fields">
+            <label>Maks. legów
+              <select value={rules.legCount} onChange={(event) => setRules({ ...rules, legCount: Number(event.target.value) as DartsRules['legCount'] })}>
+                {LEG_COUNTS.map((count) => <option key={count} value={count}>{count}</option>)}
+              </select>
+            </label>
+            <label>Zakończenie lega
+              <select value={rules.legEnd} onChange={(event) => setRules({ ...rules, legEnd: event.target.value === 'all' ? 'all' : 'first' })}>
+                <option value="first">Pierwszy gracz zamknie</option>
+                <option value="all">Wszyscy zamkną</option>
+              </select>
+            </label>
+          </div>
+          <p className="darts-muted">Best of {rules.legCount} · do {legsToWin(rules.legCount)} {rules.legCount === 1 ? 'wygranego lega' : 'wygranych legów'}</p>
+        </>}
         {mode === 'x01' && <>
-        <label className="darts-check">
-          <input type="checkbox" checked={rules.doubleIn} onChange={(event) => setRules({ ...rules, doubleIn: event.target.checked })} />
-          <span>Start od podwójnej <small>Double-in</small></span>
-        </label>
-        <label className="darts-check">
-          <input type="checkbox" checked={rules.doubleOut} onChange={(event) => setRules({ ...rules, doubleOut: event.target.checked })} />
-          <span>Zejście podwójną <small>Double-out</small></span>
-        </label>
+          <label className="darts-check">
+            <input type="checkbox" checked={rules.doubleIn} onChange={(event) => setRules({ ...rules, doubleIn: event.target.checked })} />
+            <span>Start od podwójnej <small>Double-in</small></span>
+          </label>
+          <label className="darts-check">
+            <input type="checkbox" checked={rules.doubleOut} onChange={(event) => setRules({ ...rules, doubleOut: event.target.checked })} />
+            <span>Zejście podwójną <small>Double-out</small></span>
+          </label>
         </>}
       </section>
 
       <section className="panel darts-panel" aria-labelledby="darts-players-heading">
         <div className="darts-board-head darts-lobby-actions">
-          <h2 id="darts-players-heading">Gracze</h2>
-          <button type="button" className="darts-button" onClick={() => setSelected(shufflePlayers(selected))}
-            disabled={selected.length < 2 || addingGuest || saving}>Wymieszaj kolejność</button>
+          <h2 id="darts-players-heading">{solo ? 'Wybierz gracza' : 'Gracze'}</h2>
+          {!solo && <button type="button" className="darts-button" onClick={() => setSelected(shufflePlayers(selected))}
+            disabled={selected.length < 2 || addingGuest || saving}>Wymieszaj kolejność</button>}
         </div>
         <div className="darts-player-options">
           {players.map((player) => (
             <label className="darts-check" key={player.id}>
-              <input type="checkbox" checked={selected.includes(player.id)} onChange={(event) => {
+              <input type={solo ? 'radio' : 'checkbox'} name="darts-players" checked={playerIds.includes(player.id)} onChange={(event) => {
+                if (solo) {
+                  setRunnerId(player.id);
+                  return;
+                }
                 const checked = event.target.checked;
                 setSelected((current) => checked ? [...current, player.id] : current.filter((id) => id !== player.id));
               }} />
@@ -124,8 +139,8 @@ export function DartsSetup({ players, previousGame, saving, onAddGuest, onStart,
             </label>
           ))}
         </div>
-        <p className="darts-muted darts-order" role="status">{selectedPlayers.length
-          ? `Kolejność rzutów · ${selectedPlayers.map((player) => player.name).join(' → ')}` : 'Wybierz graczy do meczu.'}</p>
+        {!solo && <p className="darts-muted darts-order" role="status">{selectedPlayers.length
+          ? `Kolejność rzutów · ${selectedPlayers.map((player) => player.name).join(' → ')}` : 'Wybierz graczy do meczu.'}</p>}
         <label className="darts-guest-label" htmlFor="darts-guest">Gracz tylko do Darta</label>
         <div className="darts-guest">
           <input id="darts-guest" value={guestName} maxLength={40} placeholder="Imię lub pseudonim"

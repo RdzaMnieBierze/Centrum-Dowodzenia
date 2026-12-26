@@ -42,6 +42,7 @@ export function DartsLobby({ matches, busy, canStart, canImport, onStart, onImpo
             {section.matches.length ? (
               <ul className="darts-match-list">
                 {section.matches.map((match) => {
+                  const solo = match.rules.mode === 'clock' && match.players.length === 1 && match.rules.legCount === 1;
                   const winners = match.players.filter((player) => match.winner_ids.includes(player.id)).map(({ name }) => name).join(', ');
                   const names = match.players.map(({ name }) => name).join(' · ');
                   const date = dateFormat.format(new Date(match.updated_at));
@@ -53,7 +54,7 @@ export function DartsLobby({ matches, busy, canStart, canImport, onStart, onImpo
                       </span>
                       <span>
                         <strong>{gameLabel(match.rules)}</strong>
-                        <small>{match.finished_at
+                        <small>{solo ? (match.finished_at ? 'Próba ukończona' : 'Próba w toku') : match.finished_at
                           ? (match.winner_ids.length > 1 ? `Remis · ${winners}` : winners)
                           : `Leg ${match.current_leg} z ${match.rules.legCount}`}</small>
                       </span>

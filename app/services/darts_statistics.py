@@ -38,13 +38,17 @@ def darts_statistics(player_id: str, matches: list[DartsMatch]):
         if not any(player.id == player_id for player in game.players):
             continue
 
-        won = match.winner_ids == [player_id]
+        solo = mode == "clock" and len(game.players) == 1
+        won = not solo and match.winner_ids == [player_id]
         drew = player_id in match.winner_ids and len(match.winner_ids) > 1
-        counts = Counter(matches=1, matches_finished=int(match.finished_at is not None), match_wins=int(won), match_draws=int(drew))
+        counts = Counter(
+            matches=1, matches_finished=int(not solo and match.finished_at is not None),
+            match_wins=int(won), match_draws=int(drew),
+        )
         leg_history = []
         for index, (turns, leg) in enumerate(zip(game.legs, replay_game(game)), 1):
             completed = leg.next_player is None
-            leg_won = completed and leg.finish_order[0] == player_id
+            leg_won = not solo and completed and leg.finish_order[0] == player_id
             leg_points = leg_darts = 0
             for number, (turn, visit) in enumerate(zip(turns, leg.visits), 1):
                 if turn.playerId != player_id:
@@ -79,7 +83,7 @@ def darts_statistics(player_id: str, matches: list[DartsMatch]):
                 best_leg = {**leg_score, "match_id": match.id}
             counts["points"] += leg_points
             counts["darts_thrown"] += leg_darts
-            counts["legs_finished"] += int(completed)
+            counts["legs_finished"] += int(completed and not solo)
             counts["leg_wins"] += int(leg_won)
 
         totals.update(counts)

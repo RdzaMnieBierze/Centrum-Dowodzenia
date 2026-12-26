@@ -27,14 +27,20 @@ test('keypad reflects board order for single, double, triple and both bulls', ()
   assert.equal(dartColor(miss), null);
 });
 
-test('colors reject other singles and multipliers, finish at or above target and restore the draw', () => {
-  const saved = { ...game([[turn(antek, dart(20), dart(1), t20), turn(julka, dart(1), dart(20), d20)]], { mode: 'colors' }),
+test('colors count doubles and triples of the assigned number, including a short checkout', () => {
+  const saved = { ...game([[turn(antek, dart(20), dart(1), t20), turn(julka, dart(1), dart(20), dart(1, 2))]], { mode: 'colors' }),
     draws: [{ colors: ['black', 'white'], cards: [] }] };
   const { leg } = replayGame(saved);
-  assert.deepEqual(leg.scores.map((s) => s.points), [20, 1]);
-  assert.equal(scoreVisit(saved.rules, { ...leg.next, remaining: 3 }, [dart(20)]).outcome, 'checkout');
+  assert.deepEqual(leg.scores.map((s) => s.points), [80, 3]);
+  const white = leg.scores[1];
+  assert.equal(scoreVisit(saved.rules, white, [dart(1, 3), t20, d20]).points, 3);
+  assert.equal(scoreVisit(saved.rules, white, [dart(25), dart(25, 2), miss]).points, 0);
+  assert.equal(scoreVisit(saved.rules, { ...white, remaining: 3 }, [dart(1, 3)]).outcome, 'checkout');
+  assert.equal(scoreVisit(saved.rules, { ...leg.next, remaining: 19 }, [d20]).outcome, 'checkout');
   assert.equal(suggestCheckout(saved.rules, scoreVisit(saved.rules, { ...leg.next, remaining: 19 }, []), 3), null);
   assert.deepEqual(parseDartsGame(JSON.stringify(saved)), saved);
+  saved.draws[0].singlesOnlyVisits = 1;
+  assert.deepEqual(replayGame(saved).leg.scores.map((s) => s.points), [20, 3]);
 });
 
 test('Bingo checks exact segments once and recognizes all twelve lines and short final turns', () => {
@@ -60,7 +66,7 @@ test('Bingo checks exact segments once and recognizes all twelve lines and short
   }
 });
 
-test('clock saves starts, misses and progress, waits for each runner and ranks by elapsed time', () => {
+test('solo clock restores a run, counts misses and finishes immediately after hitting 20', () => {
   function run(player, start, step) {
     const turns = [{ ...turn(player), timeMs: start }, { ...turn(player, miss), timeMs: start + 5 }];
     for (let i = 1; i <= 20; i++) turns.push({ ...turn(player, dart(i)), timeMs: start + i * step });
@@ -69,11 +75,16 @@ test('clock saves starts, misses and progress, waits for each runner and ranks b
   const first = run(antek, 1000, 3000);
   const second = run(julka, 90000, 2000);
   const options = { mode: 'clock', legCount: 1 };
-  const partial = game([first.slice(0, 6)], options);
+  const solo = (turns) => ({ ...game([turns], options), players: [antek] });
+  const partial = solo(first.slice(0, 6));
   assert.deepEqual(parseDartsGame(JSON.stringify(partial)), partial);
   assert.equal(replayGame(partial).leg.next.remaining, 16);
   assert.equal(replayGame(partial).leg.next.startedAt, 1000);
-  assert.equal(replayGame(game([first], options)).leg.next.player.id, julka.id);
+  const soloResult = replayGame(solo(first));
+  assert.equal(soloResult.finished, true);
+  assert.equal(soloResult.leg.next, null);
+  assert.equal(soloResult.leg.scores[0].elapsed, 60000);
+  // Matches saved before solo play was required can still be opened.
   const saved = game([[...first, ...second]], options);
   const result = replayGame(saved);
   assert.equal(result.finished, true);

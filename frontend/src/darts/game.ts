@@ -11,6 +11,11 @@ export type Color = 'black' | 'white';
 export const COLOR_NAMES = { black: 'Czarne', white: 'Białe' };
 const blackFields = new Set([20, 18, 13, 10, 2, 3, 7, 8, 14, 12]);
 
+export function matchesColor(dart: Dart, color: Color) {
+  if (dart.field < 1 || dart.field > 20) return false;
+  return (blackFields.has(dart.field) ? 'black' : 'white') === color;
+}
+
 export function dartColor({ field, multiplier }: Dart) {
   if (!field) return null;
   if (field === 25) return multiplier === 2 ? 'red' : 'green';
@@ -42,7 +47,7 @@ export type DartsGame = {
   rules: DartsRules;
   players: DartsPlayer[];
   legs: DartsTurn[][];
-  draws?: { colors: Color[]; cards: Dart[][] }[];
+  draws?: { colors: Color[]; cards: Dart[][]; singlesOnlyVisits?: number }[];
   draft: Dart[];
 };
 
@@ -100,12 +105,14 @@ export function bingoLine(marks: number[]) {
   return bingoLines.find((line) => line.every((cell) => marks.includes(cell)));
 }
 
-export function scoreVisit(rules: DartsRules, score: Pick<PlayerScore, 'remaining' | 'opened' | 'color' | 'card' | 'marks'>, darts: Dart[]): Visit {
+export function scoreVisit(rules: DartsRules, score: Pick<PlayerScore, 'remaining' | 'opened' | 'color' | 'card' | 'marks'>, darts: Dart[], singlesOnly = false): Visit {
   if (rules.mode === 'bingo' || rules.mode === 'colors' || rules.mode === 'clock') {
     const marks = rules.mode === 'bingo' ? [...(score.marks ?? [])] : undefined;
     let points = 0;
     for (const [index, dart] of darts.entries()) {
-      if (rules.mode === 'colors' && dartColor(dart) === score.color) points += dart.field;
+      if (rules.mode === 'colors' && score.color && matchesColor(dart, score.color) && (!singlesOnly || dart.multiplier === 1)) {
+        points += dart.field * dart.multiplier;
+      }
       if (rules.mode === 'clock' && dart.field === 21 - score.remaining) points = 1;
       if (marks) {
         const cell = score.card?.findIndex((item) => item.field === dart.field && item.multiplier === dart.multiplier) ?? -1;
@@ -217,7 +224,7 @@ function replayLeg(game: DartsGame, legIndex: number): Leg | null {
       elapsed = turn.timeMs - score.startedAt;
     } else if (!turn.darts.length || turn.timeMs != null) return null;
 
-    const visit = scoreVisit(rules, score, turn.darts);
+    const visit = scoreVisit(rules, score, turn.darts, visits.length < (draw?.singlesOnlyVisits ?? 0));
     if (visit.dartsUsed !== turn.darts.length) return null;
     if (rules.mode && !race && rules.mode !== 'x01' && turn.darts.length < 3 && visit.outcome === 'scored') return null;
     score.marks = visit.marks;

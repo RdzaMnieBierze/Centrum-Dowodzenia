@@ -64,7 +64,7 @@ export function DartsStatsView({ onOpenMatch }: { onOpenMatch: (id: string) => v
             <th scope="row">{mode.start_score}</th><td>{mode.matches}</td><td>{mode.match_wins}</td><td>{number(mode.average)}</td>
           </tr>)}
           {stats.other_modes?.map((row) => <tr key={row.mode}>
-            <th scope="row">{MODES[row.mode]}</th><td>{row.matches}</td><td>{row.match_wins}</td><td>—</td>
+            <th scope="row">{MODES[row.mode]}</th><td>{row.matches}</td><td>{row.mode === 'clock' ? '—' : row.match_wins}</td><td>—</td>
           </tr>)}</tbody>
         </table>
       </section>
@@ -97,7 +97,7 @@ export function DartsStatsView({ onOpenMatch }: { onOpenMatch: (id: string) => v
             <summary>{match.mode && match.mode !== 'x01' ? MODES[match.mode] : match.start_score} · {dateFormat.format(new Date(match.updated_at))}
               {(!match.mode || match.mode === 'x01') && ` · ${number(match.average)}`}</summary>
             <ul>{match.legs.map((leg) => <li key={leg.leg}>
-              Leg {leg.leg} · {legResult(match.mode, leg)} · Lotki · {leg.darts_thrown}
+              {match.mode === 'clock' ? 'Próba' : 'Leg'} {leg.leg} · {legResult(match.mode, leg)} · Lotki · {leg.darts_thrown}
             </li>)}</ul>
             <button type="button" className="darts-record-link" onClick={() => onOpenMatch(match.id)}>Pokaż mecz</button>
           </details>)}

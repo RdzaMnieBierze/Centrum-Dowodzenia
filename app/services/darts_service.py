@@ -97,6 +97,8 @@ class DartsService:
             if current is None:
                 if body.revision != 0:
                     raise DartsMatchNotFound()
+                if body.rules.mode == "clock" and len(body.playerIds) != 1:
+                    raise ValueError("Najszybsze kółko to gra solo. Wybierz jednego gracza.")
                 if any(player_id not in roster for player_id in body.playerIds):
                     raise ValueError("Wybierz graczy z listy Darta")
                 players = [roster[player_id] for player_id in body.playerIds]
@@ -114,6 +116,12 @@ class DartsService:
                     if len(game.legs) != len(game.draws) + 1 or game.legs[-1]:
                         raise ValueError("Rozpocznij pusty leg, aby wylosować pola graczy")
                     game.draws.append(draw_leg(body.rules.mode, len(players)))
+                elif current and game.draws and game.draws[-1].singlesOnlyVisits:
+                    # Removing a legacy visit also moves the scoring boundary back one visit.
+                    cutoff = game.draws[-1].singlesOnlyVisits
+                    old, new = current.game.legs[-1], game.legs[-1]
+                    if len(new) < len(old) and new[:cutoff] != old[:cutoff]:
+                        game.draws[-1] = game.draws[-1].model_copy(update={"singlesOnlyVisits": cutoff - 1})
             if current and current.game == game:
                 return current
             if current and current.revision != body.revision:

@@ -69,6 +69,8 @@ class DartsPlayer(BaseModel):
 
 class LegDraw(BaseModel):
     colors: list[Literal["black", "white"]] = Field(default_factory=list)
+    # Visits recorded before doubles and triples counted in Colors.
+    singlesOnlyVisits: int = Field(default=0, ge=0)
     cards: list[list[Dart]] = Field(default_factory=list)
 
 
@@ -118,13 +120,14 @@ BINGO_LINES = (
 
 
 def score_targets(rules: DartsRules, remaining: int, darts: list[Dart], draw: LegDraw,
-                  player_index: int, marks: set[int]) -> Visit:
+                  player_index: int, marks: set[int], *, singles_only: bool = False) -> Visit:
     points = 0
     for number, dart in enumerate(darts, 1):
         if rules.mode == "colors":
-            single = 1 <= dart.field <= 20 and dart.multiplier == 1
-            if single and (dart.field in BLACK_FIELDS) == (draw.colors[player_index] == "black"):
-                points += dart.field
+            if 1 <= dart.field <= 20 and (not singles_only or dart.multiplier == 1):
+                sector_color = "black" if dart.field in BLACK_FIELDS else "white"
+                if sector_color == draw.colors[player_index]:
+                    points += dart.field * dart.multiplier
         elif rules.mode == "bingo":
             card = draw.cards[player_index]
             if dart in card:
@@ -220,7 +223,10 @@ def replay_game(game: DartsGame) -> list[Leg]:
             if rules.mode == "x01":
                 visit = score_visit(rules, remaining, opened, turn.darts)
             else:
-                visit = score_targets(rules, remaining, turn.darts, draw, player_ids.index(turn.playerId), marks[turn.playerId])
+                visit = score_targets(
+                    rules, remaining, turn.darts, draw, player_ids.index(turn.playerId), marks[turn.playerId],
+                    singles_only=len(visits) < draw.singlesOnlyVisits,
+                )
                 if len(turn.darts) < 3 and visit.outcome == "scored":
                     raise ValueError("Zapisz trzy lotki lub zakończ kolejkę wygraną")
             if visit.darts_used != len(turn.darts):

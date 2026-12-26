@@ -47,7 +47,7 @@ class DartsServiceTests(unittest.TestCase):
         self.store = SQLiteDartsStorage(database)
         self.service = DartsService(self.store, lambda: [ANTEK, JULKA, OTHER])
 
-    def test_colors_draw_persists_and_only_correct_singles_score(self):
+    def test_colors_count_matching_singles_doubles_and_triples(self):
         options = {"mode": "colors", "legCount": 3}
         match = self.service.save_match("1", MATCH_ID, write(**options))
         draw = match.game.draws[0]
@@ -56,8 +56,33 @@ class DartsServiceTests(unittest.TestCase):
         first = turn(ANTEK, dart(hit), dart(wrong), dart(hit, 2))
         saved = self.service.save_match("2", MATCH_ID, write(1, [[first]], **options))
         self.assertEqual(self.service.get_match("1", MATCH_ID).game.draws, [draw])
-        self.assertEqual(replay_game(saved.game)[0].visits[0].points, hit)
         self.assertEqual(self.service.save_match("1", MATCH_ID, write(1, [[first]], **options)), saved)
+        self.assertEqual(replay_game(saved.game)[0].visits[0].points, hit * 3)
+        second = turn(JULKA, dart(wrong, 3), dart(hit, 3), dart(25, 2))
+        updated = self.service.save_match("1", MATCH_ID, write(2, [[first, second]], **options))
+        self.assertEqual(replay_game(updated.game)[0].visits[1].points, wrong * 3)
+
+    def test_old_color_leg_keeps_its_original_score_after_reload(self):
+        from app.services.darts_storage import _restore
+
+        options = {"mode": "colors", "players": [ANTEK]}
+        saved = self.service.save_match("1", MATCH_ID, write(**options))
+        hit = 20 if saved.game.draws[0].colors[0] == "black" else 19
+        visit = turn(ANTEK, dart(hit), dart(hit, 2), dart(hit, 3))
+        saved = self.service.save_match("1", MATCH_ID, write(1, [[visit]], **options))
+        payload = saved.model_dump()
+        del payload["game"]["draws"][0]["singlesOnlyVisits"]
+        old = _restore(json.dumps(payload))
+        self.assertEqual(replay_game(old.game)[0].visits[0].points, hit)
+        self.assertEqual(replay_game(saved.game)[0].visits[0].points, hit * 6)
+        self.store.update_match(MATCH_ID, lambda _: old)
+        mixed = self.service.save_match("1", MATCH_ID, write(2, [[visit, visit]], **options))
+        self.assertEqual([v.points for v in replay_game(mixed.game)[0].visits], [hit, hit * 6])
+        self.assertEqual(mixed.game.draws[0].singlesOnlyVisits, 1)
+        latest = turn(ANTEK, dart(hit, 3), dart(0), dart(0))
+        self.service.save_match("1", MATCH_ID, write(3, [[visit, visit, latest]], **options))
+        corrected = self.service.save_match("1", MATCH_ID, write(4, [[visit, latest]], **options))
+        self.assertEqual([v.points for v in replay_game(corrected.game)[0].visits], [hit, hit * 3])
 
     def test_colors_redraw_for_the_next_leg_keeps_previous_results(self):
         opts = {"mode": "colors", "players": [ANTEK], "legCount": 3}
@@ -97,25 +122,30 @@ class DartsServiceTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.service.save_match("1", MATCH_ID, write(5, [[first, other, turn(ANTEK, *target[3:], dart(0))]], mode="bingo"))
 
-    def test_clock_validates_progress_and_awards_the_fastest_player(self):
-        def race(player, start, step):
+    def test_clock_is_solo_and_stops_on_twenty(self):
+        def run(player, start, step):
             return [dict(turn(player), timeMs=start), *[
                 dict(turn(player, dart(i)), timeMs=start + step * i) for i in range(1, 21)
             ]]
-        a = race(ANTEK, 100, 1000)
-        j = race(JULKA, 30000, 800)
-        for bad in ([a[1]], [a[0], a[2]], [a[0], j[0]], [a[0], dict(a[1], timeMs=50)]):
+
+        with self.assertRaisesRegex(ValueError, "solo"):
+            self.service.save_match("1", MATCH_ID, write(mode="clock"))
+        a = run(ANTEK, 100, 1000)
+        options = {"mode": "clock", "players": [ANTEK]}
+        for bad in ([a[1]], [a[0], a[2]], [a[0], dict(a[1], timeMs=50)], [a[0], dict(turn(JULKA), timeMs=200)]):
             with self.assertRaises(ValueError):
-                self.service.save_match("1", MATCH_ID, write(legs=[bad], mode="clock"))
-        self.service.save_match("1", MATCH_ID, write(mode="clock"))
-        self.service.save_match("1", MATCH_ID, write(1, [[a[0]]], mode="clock"))
-        self.assertEqual(self.service.get_match("2", MATCH_ID).game.legs[0][0].timeMs, 100)
-        self.service.save_match("1", MATCH_ID, write(2, [a[:2]], mode="clock"))
-        other = self.service.save_match("1", "f" * 32, write(legs=[a + j[:-1]], mode="clock"))
-        self.assertFalse(other.winner_ids)
-        saved = self.service.save_match("1", "f" * 32, write(1, [a + j], mode="clock"))
-        self.assertEqual(saved.winner_ids, [JULKA.id])
-        self.assertEqual(replay_game(saved.game)[0].times, {ANTEK.id: 20000, JULKA.id: 16000})
+                self.service.save_match("1", MATCH_ID, write(legs=[bad], **options))
+        self.service.save_match("1", MATCH_ID, write(**options))
+        self.service.save_match("1", MATCH_ID, write(1, [[a[0]]], **options))
+        self.assertEqual(self.service.get_match("1", MATCH_ID).game.legs[0][0].timeMs, 100)
+        self.assertEqual(self.service.list_matches("2"), [])
+        self.service.save_match("1", MATCH_ID, write(2, [a[:2]], **options))
+        partial = self.service.save_match("1", "f" * 32, write(legs=[a[:-1]], **options))
+        self.assertFalse(partial.finished_at)
+        saved = self.service.save_match("1", "f" * 32, write(1, [a], **options))
+        self.assertIsNotNone(saved.finished_at)
+        self.assertEqual(replay_game(saved.game)[0].times, {ANTEK.id: 20000})
+        self.assertIsNone(replay_game(saved.game)[0].next_player)
 
     def test_guest_identity_and_shared_game_resume_on_a_second_profile(self):
         guest = self.service.add_guest("  Ada   Test ")

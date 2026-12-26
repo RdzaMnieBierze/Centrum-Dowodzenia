@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { COLOR_NAMES, DART_FIELDS, dartColor, dartLabel, type Color, type Dart, type Multiplier } from './game';
+import { COLOR_NAMES, DART_FIELDS, dartColor, dartLabel, matchesColor, type Color, type Dart, type Multiplier } from './game';
 
 type Props = {
   draft: Dart[];
@@ -18,7 +18,7 @@ const multipliers = [1, 2, 3] as const;
 
 export function DartsKeypad({ draft, bingo, color, points, remaining, outcome, checkout, disabled, onDraftChange, onSave }: Props) {
   const [multiplier, setMultiplier] = useState<Multiplier>(1);
-  const matching = (dart: Dart) => !color || dartColor(dart) === color;
+  const matching = (dart: Dart) => !color || matchesColor(dart, color);
   const ready = draft.length === 3 || outcome !== 'scored';
 
   function addDart(field: number) {

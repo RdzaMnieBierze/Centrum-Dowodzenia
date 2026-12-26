@@ -29,6 +29,7 @@ export function DartsBoard({ game, progress, disabled, onSave, onDraftChange, on
   const next = leg.next;
   const mode = rules.mode ?? 'x01';
   const race = mode === 'clock';
+  const solo = race && game.players.length === 1 && rules.legCount === 1;
   const preview = next && scoreVisit(rules, next, draft);
 
   function saveVisit(darts: Dart[], timeMs?: number) {
@@ -42,6 +43,11 @@ export function DartsBoard({ game, progress, disabled, onSave, onDraftChange, on
     if (disabled || draft.length || visibleLeg !== leg) return;
     const updatedTurns = currentTurns.filter((_, turnIndex) => turnIndex !== index);
     const updatedGame = { ...game, legs: [...legs.slice(0, -1), updatedTurns] };
+    const draws = game.draws;
+    const draw = draws?.[legs.length - 1];
+    if (draws && draw?.singlesOnlyVisits && index < draw.singlesOnlyVisits) {
+      updatedGame.draws = [...draws.slice(0, -1), { ...draw, singlesOnlyVisits: draw.singlesOnlyVisits - 1 }];
+    }
     if (!replayGame(updatedGame)) {
       setCorrectionError('Ta korekta zmienia późniejsze kolejki. Zacznij usuwanie od najnowszego wpisu.');
       return;
@@ -67,8 +73,10 @@ export function DartsBoard({ game, progress, disabled, onSave, onDraftChange, on
         <div className="darts-board-head">
           <div>
             <p className="eyebrow">{gameLabel(rules)}{mode === 'x01' && rules.doubleIn && ' · Double-in'}{mode === 'x01' && rules.doubleOut && ' · Double-out'}</p>
-            <h2 id="darts-score-heading">Leg {legs.length} z {rules.legCount}</h2>
-            <p className="darts-muted">Do wygrania meczu · {legsToWin(rules.legCount)} {rules.legCount === 1 ? 'leg' : 'legi'}</p>
+            {solo ? <h2 id="darts-score-heading">Próba solo</h2> : <>
+              <h2 id="darts-score-heading">Leg {legs.length} z {rules.legCount}</h2>
+              <p className="darts-muted">Do wygrania meczu · {legsToWin(rules.legCount)} {rules.legCount === 1 ? 'leg' : 'legi'}</p>
+            </>}
           </div>
           <button type="button" className="darts-button" onClick={onSetup} disabled={disabled}>Nowa gra</button>
         </div>
@@ -81,7 +89,7 @@ export function DartsBoard({ game, progress, disabled, onSave, onDraftChange, on
               <article className={`darts-score-card${active ? ' darts-score-active' : ''}`} key={score.player.id}>
                 <div className="darts-score-name">
                   <h3>{score.player.name}</h3>
-                  {place > 0 && <span>Miejsce {place}</span>}
+                  {!solo && place > 0 && <span>Miejsce {place}</span>}
                   {active && <span>Rzuca</span>}
                 </div>
                 {mode === 'x01' && <p className="darts-remaining"><strong>{score.remaining}</strong><span>pkt do zejścia</span></p>}
@@ -96,7 +104,7 @@ export function DartsBoard({ game, progress, disabled, onSave, onDraftChange, on
                   </>}
                   {score.color && <><div><dt>Punkty</dt><dd>{score.points}</dd></div><div><dt>Do celu</dt><dd>{score.remaining}</dd></div></>}
                   {(score.card || race) && <div><dt>Lotki</dt><dd>{score.dartsThrown}</dd></div>}
-                  <div><dt>Wygrane legi</dt><dd>{total.wins}</dd></div>
+                  {!solo && <div><dt>Wygrane legi</dt><dd>{total.wins}</dd></div>}
                 </dl>
                 {score.card && !active && <details className="darts-card-details" open={!next && place === 1}>
                   <summary>Plansza · {score.player.name}</summary>
@@ -113,7 +121,7 @@ export function DartsBoard({ game, progress, disabled, onSave, onDraftChange, on
         <section className="panel darts-panel" aria-labelledby="darts-turn-heading">
           {next && preview ? (
             <>
-              <h2 id="darts-turn-heading">Kolejka · {next.player.name}</h2>
+              <h2 id="darts-turn-heading">{solo ? 'Próba' : 'Kolejka'} · {next.player.name}</h2>
               {race ? (
                 <DartsClock startedAt={next.startedAt} target={21 - next.remaining} disabled={disabled}
                   onThrow={(field) => saveVisit(field === undefined ? [] : [{ field, multiplier: 1 }], Date.now())} />
@@ -121,7 +129,8 @@ export function DartsBoard({ game, progress, disabled, onSave, onDraftChange, on
                 <>
                   {next.card && <BingoCard card={next.card} marks={preview.marks ?? []} />}
                   <DartsKeypad key={`${legs.length}:${leg.visits.length}`} draft={draft} points={preview.points}
-                    color={next.color} bingo={!!next.card} remaining={preview.remaining} outcome={preview.outcome}
+                    color={next.color} bingo={!!next.card}
+                    remaining={preview.remaining} outcome={preview.outcome}
                     checkout={suggestCheckout(rules, preview, 3 - draft.length)}
                     disabled={disabled} onDraftChange={onDraftChange} onSave={() => saveVisit(draft)} />
                 </>
@@ -129,10 +138,15 @@ export function DartsBoard({ game, progress, disabled, onSave, onDraftChange, on
             </>
           ) : (
             <div className="darts-result" role="status">
-              <h2 id="darts-turn-heading">{finished ? 'Koniec meczu' : 'Leg zakończony'}</h2>
-              <p>{finished
-                ? (winners.length > 1 ? `Remis · ${winners.join(', ')}` : `Wygrywa ${winners[0]}`)
-                : `Leg wygrywa ${leg.finishOrder[0].name}.`}</p>
+              {solo && leg.scores[0].elapsed !== undefined ? <>
+                <h2 id="darts-turn-heading">Koniec próby</h2>
+                <p>Twój czas · {formatTime(leg.scores[0].elapsed)}</p>
+              </> : <>
+                <h2 id="darts-turn-heading">{finished ? 'Koniec meczu' : 'Leg zakończony'}</h2>
+                <p>{finished
+                  ? (winners.length > 1 ? `Remis · ${winners.join(', ')}` : `Wygrywa ${winners[0]}`)
+                  : `Leg wygrywa ${leg.finishOrder[0].name}.`}</p>
+              </>}
               <button className="darts-button darts-primary" type="button" onClick={finished ? onSetup : nextLeg} disabled={disabled}>
                 {finished ? 'Zagraj ponownie' : 'Rozpocznij kolejny leg'}
               </button>
@@ -142,7 +156,7 @@ export function DartsBoard({ game, progress, disabled, onSave, onDraftChange, on
 
         <section className="panel darts-panel" aria-labelledby="darts-history-heading">
           <div className="darts-board-head">
-            <h2 id="darts-history-heading">Kolejki w legu</h2>
+            <h2 id="darts-history-heading">{solo ? 'Historia próby' : 'Kolejki w legu'}</h2>
             {legs.length > 1 && <select className="darts-leg-select" aria-label="Leg w historii"
               value={historyIndex ?? legs.length - 1} onChange={(event) => {
                 const index = Number(event.target.value);
