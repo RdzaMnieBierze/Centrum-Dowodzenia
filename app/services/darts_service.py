@@ -60,6 +60,15 @@ class DartsService:
     def get_match(self, profile_id: str, match_id: str):
         return self._accessible(self.store.get_match(match_id), profile_id)
 
+    def delete_match(self, profile_id: str, match_id: str, revision: int):
+        def remove(current: DartsMatch | None):
+            match = self._accessible(current, profile_id)
+            if match.revision != revision:
+                raise DartsMatchChanged()
+            return None
+
+        self.store.update_match(match_id, remove)
+
     def save_match(self, profile_id: str, match_id: str, body: DartsMatchWrite):
         roster = {player.id: player for player in self.list_players()} if body.revision == 0 else {}
         now = datetime.now(timezone.utc).isoformat(timespec="milliseconds")
@@ -89,7 +98,7 @@ class DartsService:
             if current:
                 validate_match_edit(current.game, game, old_legs, legs)
             completed = sum(leg.next_player is None for leg in legs)
-            finished = completed == game.rules.legCount
+            winners = match_winners(legs, game.rules.legCount)
             leg_dates = []
             for index, leg in enumerate(legs):
                 if leg.next_player is not None or not current:
@@ -107,8 +116,8 @@ class DartsService:
                 updated_at=now,
                 leg_finished_at=leg_dates,
                 completed_legs=completed,
-                finished_at=((current.finished_at if current else None) or now) if finished else None,
-                winner_ids=match_winners(legs) if finished else [],
+                finished_at=((current.finished_at if current else None) or now) if winners else None,
+                winner_ids=winners,
             )
 
         return self.store.update_match(match_id, update)

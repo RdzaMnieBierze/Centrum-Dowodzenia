@@ -10,11 +10,12 @@ type Props = {
   onStart: () => void;
   onImport: () => void;
   onOpen: (id: string) => void;
+  onDelete: (match: DartsMatchSummary) => void;
   onRefresh: () => void;
   onStatistics: () => void;
 };
 
-export function DartsLobby({ matches, busy, canStart, canImport, onStart, onImport, onOpen, onRefresh, onStatistics }: Props) {
+export function DartsLobby({ matches, busy, canStart, canImport, onStart, onImport, onOpen, onDelete, onRefresh, onStatistics }: Props) {
   const sections = [
     { title: 'W trakcie', matches: matches.filter((match) => !match.finished_at) },
     { title: 'Zakończone mecze', matches: matches.filter((match) => match.finished_at) },
@@ -41,11 +42,13 @@ export function DartsLobby({ matches, busy, canStart, canImport, onStart, onImpo
               <ul className="darts-match-list">
                 {section.matches.map((match) => {
                   const winners = match.players.filter((player) => match.winner_ids.includes(player.id)).map(({ name }) => name).join(', ');
+                  const names = match.players.map(({ name }) => name).join(' · ');
+                  const date = dateFormat.format(new Date(match.updated_at));
                   return <li key={match.id}>
                     <button className="darts-button darts-match-link" type="button" disabled={busy} onClick={() => onOpen(match.id)}>
                       <span>
-                        <strong>{match.players.map(({ name }) => name).join(' · ')}</strong>
-                        <small>{dateFormat.format(new Date(match.updated_at))}</small>
+                        <strong>{names}</strong>
+                        <small>{date}</small>
                       </span>
                       <span>
                         <strong>{match.rules.startScore}</strong>
@@ -54,6 +57,8 @@ export function DartsLobby({ matches, busy, canStart, canImport, onStart, onImpo
                           : `Leg ${match.current_leg} z ${match.rules.legCount}`}</small>
                       </span>
                     </button>
+                    <button className="darts-button darts-remove" type="button" disabled={busy}
+                      aria-label={`Usuń mecz ${names}, ${date}`} onClick={() => onDelete(match)}>Usuń</button>
                   </li>;
                 })}
               </ul>

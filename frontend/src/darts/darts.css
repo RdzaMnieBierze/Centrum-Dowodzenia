@@ -60,6 +60,7 @@
 .darts-check span { min-width: 0; overflow-wrap: anywhere; }
 .darts-check small { margin-left: 6px; color: var(--muted); font-weight: 500; }
 .darts-player-options { display: grid; gap: 7px; }
+.darts-order { overflow-wrap: anywhere; line-height: 1.5; }
 .darts-guest-label { margin-top: 2px; }
 .darts-guest { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; }
 .darts-error { margin: 0; color: #ffc1ba; font-size: .85rem; }
@@ -103,6 +104,7 @@
 .darts-action-group, .darts-save-error { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .darts-match-section { display: grid; gap: 8px; }
 .darts-match-list { display: grid; gap: 6px; list-style: none; padding: 0; margin: 0; }
+.darts-match-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; }
 .darts-match-link { width: 100%; display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); align-items: center; gap: 8px; text-align: left; }
 .darts-match-link span { display: grid; gap: 3px; overflow-wrap: anywhere; }
 .darts-match-link span:last-child { text-align: right; }

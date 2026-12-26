@@ -97,6 +97,64 @@ class DartsServiceTests(unittest.TestCase):
         self.assertEqual(corrected.game.legs[0][0].playerId, JULKA.id)
         self.assertEqual(replay_game(corrected.game)[-1].next_player, JULKA.id)
 
+    def test_best_of_stops_early_blocks_an_extra_leg_and_reopens_on_correction(self):
+        triple = dart(20, 3)
+
+        def won_by(player, starter):
+            opponent = JULKA if player == ANTEK else ANTEK
+            misses = turn(opponent, dart(0), dart(0), dart(0))
+            return [
+                *([misses] if player != starter else []),
+                turn(player, triple, triple, triple), misses, turn(player, triple, dart(17, 3), dart(5, 2)),
+            ]
+
+        for index, (limit, winners) in enumerate(((3, "AA"), (5, "AAA"), (5, "AJAA"), (5, "AJAJA"))):
+            match_id = str(index) * 32
+            legs = [won_by(ANTEK if winner == "A" else JULKA, (ANTEK, JULKA)[i % 2]) for i, winner in enumerate(winners)]
+            pending = [*legs[:-1], legs[-1][:-1]]
+            first = self.service.save_match("1", match_id, write(legs=pending, legCount=limit))
+            self.assertIsNone(first.finished_at)
+            result = self.service.save_match("1", match_id, write(1, legs, legCount=limit))
+            self.assertEqual(result.winner_ids, [ANTEK.id])
+            self.assertEqual(result.finished_at, result.leg_finished_at[-1])
+            self.assertIsNotNone(result.finished_at)
+            self.assertEqual(result.completed_legs, len(legs))
+            if len(legs) < limit:
+                with self.assertRaisesRegex(ValueError, "rozstrzygnięty"):
+                    self.service.save_match("2", match_id, write(2, [*legs, []], legCount=limit))
+            corrected = self.service.save_match("1", match_id, write(2, pending, legCount=limit))
+            self.assertIsNone(corrected.finished_at)
+            self.assertEqual(corrected.winner_ids, [])
+
+    def test_legacy_match_waiting_for_an_unneeded_leg_closes_without_losing_visits(self):
+        triple = dart(20, 3)
+        won = [turn(ANTEK, triple, triple, triple), turn(ANTEK, triple, dart(17, 3), dart(5, 2))]
+        saved = self.service.save_match("1", MATCH_ID, write(legs=[won, won], legCount=3))
+        old = saved.model_copy(deep=True, update={"finished_at": None, "winner_ids": [], "leg_finished_at": [None, None, None]})
+        old.game.legs.append([])
+        self.store.update_match(MATCH_ID, lambda _: old)
+        loaded = self.service.get_match("2", MATCH_ID)
+        self.assertEqual(loaded.finished_at, saved.updated_at)
+        self.assertEqual(loaded.game.legs, saved.game.legs)
+        self.assertEqual(loaded.winner_ids, [ANTEK.id])
+        self.assertEqual(self.service.list_matches("1"), [loaded])
+
+    def test_delete_is_limited_to_authorized_profiles_and_the_current_revision(self):
+        initial = self.service.save_match("1", MATCH_ID, write())
+        with self.assertRaises(DartsMatchNotFound):
+            self.service.delete_match("3", MATCH_ID, initial.revision)
+        current = self.service.save_match("1", MATCH_ID, write(1, [[turn(ANTEK, dart(1), dart(2), dart(3))]]))
+        with self.assertRaises(DartsMatchChanged):
+            self.service.delete_match("2", MATCH_ID, initial.revision)
+        self.assertEqual(self.service.get_match("1", MATCH_ID), current)
+        self.service.delete_match("2", MATCH_ID, current.revision)
+        self.assertEqual(self.service.list_matches("1"), [])
+        self.assertEqual(self.service.list_matches("2"), [])
+        with self.assertRaises(DartsMatchNotFound):
+            self.service.get_match("1", MATCH_ID)
+        with self.assertRaises(DartsMatchNotFound):
+            self.service.save_match("1", MATCH_ID, write(current.revision))
+
     def test_unrelated_profiles_unknown_players_and_illegal_turns_are_rejected(self):
         self.service.save_match("1", MATCH_ID, write())
         with self.assertRaises(DartsMatchNotFound):
@@ -130,6 +188,14 @@ class DartsServiceTests(unittest.TestCase):
         self.assertEqual(document["viewer_ids"], ["1", "2"])
         self.assertEqual(json.loads(document["payload"])["game"]["legs"], [[]])
         self.assertEqual(saved.revision, 1)
+        reference.get.return_value.exists = True
+        reference.get.return_value.to_dict.return_value = document
+        with patch("firebase_admin.firestore.transactional", side_effect=lambda callback: callback):
+            with self.assertRaises(DartsMatchChanged):
+                service.delete_match("1", MATCH_ID, 2)
+            transaction.delete.assert_not_called()
+            service.delete_match("2", MATCH_ID, 1)
+        transaction.delete.assert_called_once_with(reference)
 
     def test_firestore_roster_contains_only_profiles_of_household_members(self):
         users = Mock()

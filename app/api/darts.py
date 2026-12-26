@@ -1,7 +1,7 @@
 from collections.abc import Callable
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Path
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, Response
 
 from app.models.darts import DartsGuestRequest, DartsMatchWrite
 from app.services.darts_service import DartsMatchChanged, DartsMatchNotFound, DartsService
@@ -54,6 +54,16 @@ def darts_router(service: DartsService, active_profile_id: Callable):
             raise HTTPException(status_code=409, detail="W międzyczasie zapisano inną wersję meczu. Wczytaj aktualny wynik.") from error
         except ValueError as error:
             raise HTTPException(status_code=400, detail=str(error)) from error
+
+    @router.delete("/darts/matches/{match_id}", status_code=204)
+    def delete_match(match_id: MatchId, revision: Annotated[int, Query(ge=1)], profile_id: str | int = Depends(active_profile_id)):
+        try:
+            service.delete_match(str(profile_id), match_id, revision)
+        except DartsMatchNotFound as error:
+            raise HTTPException(status_code=404, detail="Nie znaleziono meczu") from error
+        except DartsMatchChanged as error:
+            raise HTTPException(status_code=409, detail="Zmieniono wynik meczu. Odśwież listę i sprawdź wynik przed usunięciem.") from error
+        return Response(status_code=204)
 
     @router.get("/profile/darts")
     def profile_statistics(profile_id: str | int = Depends(active_profile_id)):

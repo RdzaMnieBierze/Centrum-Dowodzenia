@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { DartsKeypad } from './DartsKeypad';
-import { average, dartLabel, replayGame, scoreVisit, suggestCheckout, type Dart, type DartsGame } from './game';
+import { average, dartLabel, legsToWin, replayGame, scoreVisit, suggestCheckout, type Dart, type DartsGame } from './game';
 
 type Props = {
   game: DartsGame;
@@ -65,6 +65,7 @@ export function DartsBoard({ game, progress, disabled, onSave, onDraftChange, on
           <div>
             <p className="eyebrow">X01 · {rules.startScore}{rules.doubleIn && ' · Double-in'}{rules.doubleOut && ' · Double-out'}</p>
             <h2 id="darts-score-heading">Leg {legs.length} z {rules.legCount}</h2>
+            <p className="darts-muted">Do wygrania meczu · {legsToWin(rules.legCount)} {rules.legCount === 1 ? 'leg' : 'legi'}</p>
           </div>
           <button type="button" className="darts-button" onClick={onSetup} disabled={disabled}>Nowa gra</button>
         </div>

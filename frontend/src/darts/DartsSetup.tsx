@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { LEG_COUNTS, START_SCORES, type DartsGame, type DartsPlayer, type DartsRules } from './game';
+import { LEG_COUNTS, START_SCORES, legsToWin, shufflePlayers, type DartsGame, type DartsPlayer, type DartsRules } from './game';
 
 type Props = {
   players: DartsPlayer[];
@@ -26,7 +26,7 @@ export function DartsSetup({ players, previousGame, saving, onAddGuest, onStart,
   const [guestName, setGuestName] = useState('');
   const [guestError, setGuestError] = useState('');
   const [addingGuest, setAddingGuest] = useState(false);
-  const selectedPlayers = players.filter((player) => selected.includes(player.id));
+  const selectedPlayers = selected.map((id) => players.find((player) => player.id === id)).filter((player) => player !== undefined);
 
   async function addGuest() {
     const name = guestName.trim();
@@ -61,7 +61,7 @@ export function DartsSetup({ players, previousGame, saving, onAddGuest, onStart,
           </div>
         </fieldset>
         <div className="darts-fields">
-          <label>Liczba legów
+          <label>Maks. legów
             <select value={rules.legCount} onChange={(event) => setRules({ ...rules, legCount: Number(event.target.value) as DartsRules['legCount'] })}>
               {LEG_COUNTS.map((count) => <option key={count} value={count}>{count}</option>)}
             </select>
@@ -73,6 +73,7 @@ export function DartsSetup({ players, previousGame, saving, onAddGuest, onStart,
             </select>
           </label>
         </div>
+        <p className="darts-muted">Best of {rules.legCount} · do {legsToWin(rules.legCount)} {rules.legCount === 1 ? 'wygranego lega' : 'wygranych legów'}</p>
         <label className="darts-check">
           <input type="checkbox" checked={rules.doubleIn} onChange={(event) => setRules({ ...rules, doubleIn: event.target.checked })} />
           <span>Start od podwójnej <small>Double-in</small></span>
@@ -84,7 +85,11 @@ export function DartsSetup({ players, previousGame, saving, onAddGuest, onStart,
       </section>
 
       <section className="panel darts-panel" aria-labelledby="darts-players-heading">
-        <h2 id="darts-players-heading">Gracze</h2>
+        <div className="darts-board-head darts-lobby-actions">
+          <h2 id="darts-players-heading">Gracze</h2>
+          <button type="button" className="darts-button" onClick={() => setSelected(shufflePlayers(selected))}
+            disabled={selected.length < 2 || addingGuest || saving}>Wymieszaj kolejność</button>
+        </div>
         <div className="darts-player-options">
           {players.map((player) => (
             <label className="darts-check" key={player.id}>
@@ -96,6 +101,8 @@ export function DartsSetup({ players, previousGame, saving, onAddGuest, onStart,
             </label>
           ))}
         </div>
+        <p className="darts-muted darts-order" role="status">{selectedPlayers.length
+          ? `Kolejność rzutów · ${selectedPlayers.map((player) => player.name).join(' → ')}` : 'Wybierz graczy do meczu.'}</p>
         <label className="darts-guest-label" htmlFor="darts-guest">Gracz tylko do Darta</label>
         <div className="darts-guest">
           <input id="darts-guest" value={guestName} maxLength={40} placeholder="Imię lub pseudonim"

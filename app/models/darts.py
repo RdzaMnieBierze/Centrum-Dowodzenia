@@ -143,16 +143,22 @@ def replay_game(game: DartsGame) -> list[Leg]:
     return legs
 
 
-def match_winners(legs: list[Leg]) -> list[str]:
+def match_winners(legs: list[Leg], leg_count: int) -> list[str]:
+    if not legs or legs[-1].next_player is not None:
+        return []
     wins = Counter(leg.finish_order[0] for leg in legs if leg.finish_order)
     most_wins = max(wins.values(), default=0)
+    if most_wins <= leg_count // 2 and len(legs) < leg_count:
+        return []
     return [player_id for player_id, count in wins.items() if count == most_wins]
 
 
 def validate_match_edit(before: DartsGame, after: DartsGame, before_legs: list[Leg], after_legs: list[Leg]):
     old, new = before.legs, after.legs
     if new[:-1] == old and new[-1] == []:
-        return  # replay_game has already checked that the preceding leg is complete.
+        if match_winners(before_legs, before.rules.legCount):
+            raise ValueError("Mecz został już rozstrzygnięty")
+        return
     if new[:-1] == old[:-1]:
         previous, current = old[-1], new[-1]
         if len(current) == len(previous) + 1 and current[:-1] == previous:

@@ -48,7 +48,7 @@ function draftKey(profile: string, matchId: string) {
   return `centrum-darts-draft:${profile}:${matchId}`;
 }
 
-export function storeDraft(profile: string, match: DartsMatch, darts: Dart[]) {
+export function storeDraft(profile: string, match: Pick<DartsMatch, 'id' | 'revision'>, darts: Dart[]) {
   return write(draftKey(profile, match.id), darts.length ? JSON.stringify({ revision: match.revision, darts }) : null);
 }
 

@@ -91,6 +91,34 @@ export default function DartsView({ activeProfile }: { activeProfile: Profile })
     void loadLobby();
   }
 
+  async function deleteMatch(item: DartsMatchSummary) {
+    if (blocked || writing.current) return;
+    const names = item.players.map((player) => player.name).join(' · ');
+    const date = new Date(item.updated_at).toLocaleString('pl-PL');
+    if (!window.confirm(`Usunąć mecz ${names} (${item.rules.startScore}, ${date})? Wynik zniknie na stałe z historii i statystyk wszystkich graczy.`)) return;
+    writing.current = true;
+    setLoading(true);
+    setError('');
+    setNotice('');
+    try {
+      await api.deleteDartsMatch(item.id, item.revision);
+      storeDraft(profile, item, []);
+      if (lastMatchId(profile) === item.id) rememberMatch(profile, null);
+      if (match?.id === item.id) {
+        setMatch(null);
+        setDraft([]);
+      }
+      setMatches((current) => current.filter(({ id }) => id !== item.id));
+      setNotice('Mecz usunięty.');
+    } catch (failure) {
+      if (failure instanceof ApiError && (failure.status === 404 || failure.status === 409)) await loadLobby();
+      setError(message(failure));
+    } finally {
+      writing.current = false;
+      setLoading(false);
+    }
+  }
+
   async function addGuest(name: string) {
     const player = await api.createDartsGuest(name);
     setPlayers((current) => current.some((item) => item.id === player.id) ? current : [...current, player]);
@@ -185,7 +213,7 @@ export default function DartsView({ activeProfile }: { activeProfile: Profile })
       </div>}
       {screen === 'lobby' && <DartsLobby matches={matches} busy={blocked} canStart={players.length > 0} canImport={!!legacy}
         onStart={() => setScreen('setup')} onImport={() => void importLegacy()} onOpen={(id) => void openMatch(id)} onRefresh={() => void loadLobby()}
-        onStatistics={() => { setScreen('stats'); window.scrollTo(0, 0); }} />}
+        onDelete={(item) => void deleteMatch(item)} onStatistics={() => { setScreen('stats'); window.scrollTo(0, 0); }} />}
       {screen === 'stats' && <DartsStatsView onOpenMatch={(id) => void openMatch(id)} />}
       {screen === 'setup' && <DartsSetup players={players} previousGame={game} saving={blocked}
         onAddGuest={addGuest} onStart={(next) => void save({ id: newMatchId(), revision: 0, game: next })} onBack={showLobby} />}

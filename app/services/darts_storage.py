@@ -2,10 +2,25 @@ from collections.abc import Callable
 
 from app.db.database import Database
 from app.firebase import FirebaseContext
-from app.models.darts import DartsMatch, DartsPlayer
+from app.models.darts import DartsMatch, DartsPlayer, match_winners, replay_game
 
 
-MatchUpdate = Callable[[DartsMatch | None], DartsMatch]
+MatchUpdate = Callable[[DartsMatch | None], DartsMatch | None]
+
+
+def _restore(payload: str) -> DartsMatch:
+    match = DartsMatch.model_validate_json(payload)
+    # Older games could be waiting for another leg after the deciding win.
+    if not match.finished_at and match.completed_legs > match.game.rules.legCount // 2:
+        legs = replay_game(match.game)
+        if not match.game.legs[-1] and match_winners(legs[:-1], match.game.rules.legCount):
+            match.game.legs.pop()
+            match.leg_finished_at.pop()
+            legs.pop()
+        match.winner_ids = match_winners(legs, match.game.rules.legCount)
+        if match.winner_ids:
+            match.finished_at = match.leg_finished_at[-1] or match.updated_at
+    return match
 
 
 def _payload(match: DartsMatch) -> str:
@@ -38,12 +53,12 @@ class SQLiteDartsStorage:
                 """,
                 (profile_id,),
             )
-            return [DartsMatch.model_validate_json(row["payload"]) for row in rows]
+            return [_restore(row["payload"]) for row in rows]
 
     @staticmethod
     def _read(db, match_id: str):
         row = db.execute("SELECT payload FROM darts_matches WHERE id = ?", (match_id,)).fetchone()
-        return DartsMatch.model_validate_json(row["payload"]) if row else None
+        return _restore(row["payload"]) if row else None
 
     def get_match(self, match_id: str):
         with self.database.connection() as db:
@@ -54,7 +69,9 @@ class SQLiteDartsStorage:
             db.execute("BEGIN IMMEDIATE")
             current = self._read(db, match_id)
             saved = update(current)
-            if saved is not current:
+            if saved is None:
+                db.execute("DELETE FROM darts_matches WHERE id = ?", (match_id,))
+            elif saved is not current:
                 db.execute(
                     """
                     INSERT INTO darts_matches (id, payload) VALUES (?, ?)
@@ -92,7 +109,7 @@ class FirestoreDartsStorage:
 
     @staticmethod
     def _read(snapshot):
-        return DartsMatch.model_validate_json(snapshot.to_dict()["payload"]) if snapshot.exists else None
+        return _restore(snapshot.to_dict()["payload"]) if snapshot.exists else None
 
     def get_match(self, match_id: str):
         return self._read(self.matches.document(match_id).get())
@@ -106,7 +123,9 @@ class FirestoreDartsStorage:
         def persist(transaction):
             current = self._read(reference.get(transaction=transaction))
             saved = update(current)
-            if saved is not current:
+            if saved is None:
+                transaction.delete(reference)
+            elif saved is not current:
                 # The JSON snapshot preserves the nested leg arrays and is replaced atomically.
                 transaction.set(reference, {"viewer_ids": saved.viewer_ids, "payload": _payload(saved)})
             return saved

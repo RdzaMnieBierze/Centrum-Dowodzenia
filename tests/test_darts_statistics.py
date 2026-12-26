@@ -99,6 +99,20 @@ class DartsStatisticsTests(unittest.TestCase):
         self.assertEqual(result["summary"]["match_wins"], 0)
         self.assertIsNone(self.stats("3")["summary"]["average"])
 
+    def test_deciding_leg_counts_as_a_win_and_delete_clears_all_participants_records(self):
+        winning_leg = [OPEN_180, JULKA_3, CLOSE_121]
+        saved = self.darts.save_match("1", MATCH_ID, write(legs=[winning_leg] * 3, legCount=5))
+        self.assertEqual(self.stats()["summary"]["match_wins"], 1)
+        self.assertEqual(self.stats("2")["summary"]["legs_finished"], 3)
+        self.darts.delete_match("1", MATCH_ID, saved.revision)
+        for profile in ("1", "2"):
+            result = self.stats(profile)
+            self.assertEqual(result["matches"], [])
+            self.assertEqual(result["summary"]["darts_thrown"], 0)
+            self.assertEqual(result["summary"]["match_wins"], 0)
+            self.assertIsNone(result["summary"]["highest_checkout"])
+            self.assertIsNone(result["summary"]["best_leg"])
+
 
 if __name__ == "__main__":
     unittest.main()

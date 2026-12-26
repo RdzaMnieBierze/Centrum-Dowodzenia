@@ -20,6 +20,21 @@ export type DartsGame = {
   draft: Dart[];
 };
 
+export function legsToWin(legCount: DartsRules['legCount']) {
+  return Math.floor(legCount / 2) + 1;
+}
+
+export function shufflePlayers(ids: string[]) {
+  const order = [...ids];
+  for (let index = 0; index < order.length - 1; index += 1) {
+    // Always give another player the first throw, even in a two-player match.
+    const start = index === 0 ? 1 : index;
+    const pick = start + Math.floor(Math.random() * (order.length - start));
+    [order[index], order[pick]] = [order[pick], order[index]];
+  }
+  return order;
+}
+
 type PlayerScore = {
   player: DartsPlayer;
   remaining: number;
@@ -64,13 +79,25 @@ const checkoutFields = [...DART_FIELDS.filter((field) => field !== 25).reverse()
 const checkoutDarts = ([1, 3, 2] as const).flatMap((multiplier) =>
   checkoutFields.filter((field) => field !== 25 || multiplier !== 3).map((field) => ({ field, multiplier })),
 );
+const preferredDoubles = [16, 20, 18, 8, 12, 10, 14, 6, 4, 2];
+const setupDarts = checkoutDarts.filter((dart) =>
+  (dart.multiplier === 1 && dart.field <= 20) || (dart.multiplier === 3 && dart.field >= 10),
+);
+const openingDarts = [...checkoutDarts].sort((a, b) => Number(b.multiplier === 3) - Number(a.multiplier === 3));
 
 export function suggestCheckout(rules: DartsRules, preview: Visit, dartsLeft: number): Dart[] | null {
   const maxFinish = rules.doubleOut ? 50 : 60;
 
   function findRoute(score: Visit, limit: number): Dart[] | null {
     if (score.remaining > (limit - 1) * 60 + maxFinish) return null;
-    for (const dart of checkoutDarts) {
+    if (limit === 2 && rules.doubleOut && score.opened) {
+      for (const field of preferredDoubles) {
+        const setup = setupDarts.find((dart) => dart.field * dart.multiplier === score.remaining - 2 * field);
+        if (setup) return [setup, { field, multiplier: 2 }];
+      }
+    }
+
+    for (const dart of limit === 3 ? openingDarts : checkoutDarts) {
       if (!score.opened && dart.multiplier !== 2) continue;
       if (limit === 1 && dart.field * dart.multiplier !== score.remaining) continue;
 
@@ -137,12 +164,14 @@ export function replayGame(game: DartsGame) {
     player,
     points: legs.reduce((sum, item) => sum + item.scores[index].points, 0),
     dartsThrown: legs.reduce((sum, item) => sum + item.scores[index].dartsThrown, 0),
-    wins: legs.filter((item) => item.finishOrder[0]?.id === player.id).length,
+    wins: legs.filter((item) => !item.next && item.finishOrder[0]?.id === player.id).length,
   }));
   if (game.draft.length && (!leg.next || scoreVisit(game.rules, leg.next, game.draft).dartsUsed !== game.draft.length)) {
     return null;
   }
-  return { leg, legs, totals, finished: !leg.next && legs.length === game.rules.legCount };
+  const target = legsToWin(game.rules.legCount);
+  const finished = !leg.next && (legs.length === game.rules.legCount || totals.some(({ wins }) => wins >= target));
+  return { leg, legs, totals, finished };
 }
 
 export function average(points: number, dartsThrown: number) {

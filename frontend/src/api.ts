@@ -71,6 +71,9 @@ export const api = {
   }),
   dartsMatches: () => request<DartsMatchSummary[]>('/api/darts/matches'),
   dartsMatch: (id: string) => request<DartsMatch>('/api/darts/matches/' + id),
+  deleteDartsMatch: (id: string, revision: number) => request<void>(`/api/darts/matches/${id}?revision=${revision}`, {
+    method: 'DELETE',
+  }),
   saveDartsMatch: (id: string, body: DartsMatchWrite) => request<DartsMatch>('/api/darts/matches/' + id, {
     method: 'PUT',
     body: JSON.stringify(body),

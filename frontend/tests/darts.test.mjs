@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { average, parseDartsGame, replayGame, scoreVisit, suggestCheckout } from '../src/darts/game.ts';
+import { DART_FIELDS, average, parseDartsGame, replayGame, scoreVisit, shufflePlayers, suggestCheckout } from '../src/darts/game.ts';
 
 const rules = { startScore: 301, legCount: 3, doubleIn: false, doubleOut: true, legEnd: 'first' };
 const antek = { id: 'antek', name: 'Antek' };
@@ -50,6 +50,74 @@ test('checkout suggestions respect game rules, including busts and the bull', ()
   assert.equal(checkout(20, rules, true, [t20]), null);
   assert.deepEqual(checkout(20, { ...rules, doubleOut: false }), [dart(20)]);
   assert.deepEqual(checkout(20, { ...rules, doubleIn: true, doubleOut: false }, false), [dart(10, 2)]);
+});
+
+test('checkout routes leave familiar doubles and open long finishes on a treble', () => {
+  for (const [remaining, route] of [
+    [19, [dart(3), dart(8, 2)]],
+    [41, [dart(9), dart(16, 2)]],
+    [60, [dart(20), d20]],
+    [61, [dart(15, 3), dart(8, 2)]],
+    [121, [t20, dart(15, 3), dart(8, 2)]],
+  ]) {
+    const preview = scoreVisit(rules, { remaining, opened: true }, []);
+    assert.deepEqual(suggestCheckout(rules, preview, 3), route);
+  }
+});
+
+test('all reachable checkouts still fit the score, legal fields and remaining darts', () => {
+  const hits = DART_FIELDS.flatMap((field) => (field === 25 ? [25, 50] : [field, field * 2, field * 3]));
+  for (const doubleOut of [true, false]) {
+    const options = { ...rules, doubleOut };
+    const reachable = new Set(doubleOut ? DART_FIELDS.map((field) => 2 * field) : hits);
+    for (let left = 1; left <= 3; left++) {
+      for (let remaining = 1; remaining <= 180; remaining++) {
+        const score = { remaining, opened: true };
+        const route = suggestCheckout(options, scoreVisit(options, score, []), left);
+        assert.equal(!!route, reachable.has(remaining), `${remaining} points with ${left} darts`);
+        if (route) {
+          assert.ok(route.length <= left);
+          assert.ok(route.every(({ field, multiplier }) => DART_FIELDS.includes(field) && !(field === 25 && multiplier === 3)));
+          assert.equal(scoreVisit(options, score, route).outcome, 'checkout');
+        }
+      }
+      for (const finish of [...reachable]) for (const points of hits) reachable.add(finish + points);
+    }
+  }
+});
+
+test('shuffle changes the starter, keeps the selected roster and rotates the next leg', () => {
+  const pair = [antek.id, julka.id];
+  assert.deepEqual(shufflePlayers(pair), [julka.id, antek.id]);
+  assert.deepEqual(pair, [antek.id, julka.id]);
+  const roster = [...pair, 'guest:ada', 'guest:jan'];
+  const shuffled = shufflePlayers(roster);
+  assert.notEqual(shuffled[0], roster[0]);
+  assert.deepEqual([...shuffled].sort(), [...roster].sort());
+  const saved = { ...game([[]]), players: [julka, antek] };
+  assert.equal(replayGame(saved).leg.next.player.id, julka.id);
+  assert.equal(replayGame({ ...saved, legs: [[tonEighty(julka), finish121(julka)], []] }).leg.next.player.id, antek.id);
+});
+
+test('best of 3 and 5 stop on the deciding win and a correction reopens the match', () => {
+  const a = [tonEighty(antek), finish121(antek)];
+  const j = [tonEighty(julka), finish121(julka)];
+  for (const [legCount, legs] of [[3, [a, a]], [5, [a, a, a]], [5, [a, j, a, a]], [5, [a, j, a, j, a]]]) {
+    const options = { legCount };
+    const previous = legs.slice(0, -1);
+    assert.equal(replayGame(game(previous, options)).finished, false);
+    assert.equal(replayGame(game(legs, options)).finished, true);
+    assert.equal(replayGame(game([...previous, a.slice(0, -1)], options)).finished, false);
+  }
+});
+
+test('in placing mode the last leg is won after all players have finished', () => {
+  const complete = [tonEighty(antek), tonEighty(julka), finish121(antek), finish121(julka)];
+  const partial = replayGame(game([complete, complete.slice(0, 3)], { legEnd: 'all' }));
+  assert.equal(partial.finished, false);
+  assert.equal(partial.totals[0].wins, 1);
+  assert.equal(partial.leg.next.player.id, julka.id);
+  assert.equal(replayGame(game([complete, complete], { legEnd: 'all' })).finished, true);
 });
 
 test('the first finish ends a leg and the next leg rotates the starter', () => {
