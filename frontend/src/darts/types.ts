@@ -45,6 +45,7 @@ type DartsCounts = DartsScoring & {
 };
 
 type DartsLegScore = DartsScoring & {
+  time_ms?: number | null;
   leg: number;
   completed: boolean;
   won: boolean;
@@ -63,9 +64,11 @@ export type DartsStatistics = {
     highest_checkout: DartsVisitRecord | null;
   };
   by_format: Array<DartsCounts & { start_score: DartsRules['startScore'] }>;
+  other_modes?: Array<{ mode: NonNullable<DartsRules['mode']>; matches: number; match_wins: number }>;
   fields: Array<{ field: number; single: number; double: number; triple: number; hits: number; percent_of_darts: number | null }>;
   multipliers: Array<{ multiplier: number; hits: number; percent_of_hits: number | null }>;
   matches: Array<DartsScoring & {
+    mode?: DartsRules['mode'];
     id: string;
     start_score: DartsRules['startScore'];
     finished_at: string | null;

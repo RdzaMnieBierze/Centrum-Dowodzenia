@@ -1,6 +1,16 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../api';
+import { formatTime, MODES } from './game';
 import type { DartsStatistics } from './types';
+
+type MatchResult = DartsStatistics['matches'][number];
+
+function legResult(mode: MatchResult['mode'], leg: MatchResult['legs'][number]) {
+  if (mode === 'clock') return leg.time_ms == null ? 'W trakcie' : formatTime(leg.time_ms);
+  if (mode === 'bingo') return `Pola · ${leg.points}`;
+  if (mode === 'colors') return `${leg.points} pkt`;
+  return number(leg.average);
+}
 
 const decimals = new Intl.NumberFormat('pl-PL', { maximumFractionDigits: 2 });
 const dateFormat = new Intl.DateTimeFormat('pl-PL', { dateStyle: 'medium' });
@@ -37,7 +47,7 @@ export function DartsStatsView({ onOpenMatch }: { onOpenMatch: (id: string) => v
         <h2>Moje statystyki</h2>
         {!summary.darts_thrown && <p className="darts-muted">Statystyki pojawią się po zapisaniu pierwszej kolejki.</p>}
         <dl className="darts-stats-grid">
-          <div><dt>Średnia na 3 lotki</dt><dd>{number(summary.average)}</dd></div>
+          <div><dt>Średnia X01 na 3 lotki</dt><dd>{number(summary.average)}</dd></div>
           <div><dt>Lotki · pudła</dt><dd>{summary.darts_thrown} · {summary.misses}</dd></div>
           <div><dt>Wygrane mecze</dt><dd>{summary.match_wins} / {summary.matches_finished}</dd></div>
           <div><dt>Wygrane legi</dt><dd>{summary.leg_wins} / {summary.legs_finished}</dd></div>
@@ -52,6 +62,9 @@ export function DartsStatsView({ onOpenMatch }: { onOpenMatch: (id: string) => v
           <thead><tr><th>Format</th><th>Mecze</th><th>Wygrane</th><th>Śr. na 3</th></tr></thead>
           <tbody>{by_format.map((mode) => <tr key={mode.start_score}>
             <th scope="row">{mode.start_score}</th><td>{mode.matches}</td><td>{mode.match_wins}</td><td>{number(mode.average)}</td>
+          </tr>)}
+          {stats.other_modes?.map((row) => <tr key={row.mode}>
+            <th scope="row">{MODES[row.mode]}</th><td>{row.matches}</td><td>{row.match_wins}</td><td>—</td>
           </tr>)}</tbody>
         </table>
       </section>
@@ -78,11 +91,14 @@ export function DartsStatsView({ onOpenMatch }: { onOpenMatch: (id: string) => v
       </section>
 
       {matches.length > 0 && <section className="panel darts-panel">
-        <h2>Średnie meczów i legów</h2>
+        <h2>Wyniki meczów i legów</h2>
         <div className="darts-stats-match-list">
           {matches.map((match) => <details className="darts-stats-details" key={match.id}>
-            <summary>{match.start_score} · {dateFormat.format(new Date(match.updated_at))} · {number(match.average)}</summary>
-            <ul>{match.legs.map((leg) => <li key={leg.leg}>Leg {leg.leg} · {number(leg.average)} · {leg.darts_thrown} lotek</li>)}</ul>
+            <summary>{match.mode && match.mode !== 'x01' ? MODES[match.mode] : match.start_score} · {dateFormat.format(new Date(match.updated_at))}
+              {(!match.mode || match.mode === 'x01') && ` · ${number(match.average)}`}</summary>
+            <ul>{match.legs.map((leg) => <li key={leg.leg}>
+              Leg {leg.leg} · {legResult(match.mode, leg)} · Lotki · {leg.darts_thrown}
+            </li>)}</ul>
             <button type="button" className="darts-record-link" onClick={() => onOpenMatch(match.id)}>Pokaż mecz</button>
           </details>)}
         </div>

@@ -92,7 +92,63 @@
 .darts-keypad-heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 8px; color: var(--muted); font-size: .82rem; font-weight: 650; }
 .darts-checkout strong { margin-left: 4px; color: #ffc2ba; }
 .darts-pad { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
-.darts-pad .darts-button { padding-inline: 4px; font-size: 1rem; }
+.darts-modes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.darts-modes .darts-button { padding-inline: 6px; }
+.darts-pad .darts-button {
+  min-height: 47px;
+  padding-inline: 4px;
+  font-size: 1.08rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  box-shadow: inset 0 -3px 0 #0003, 0 2px 3px #0002;
+}
+.darts-page [data-color='black'] { background: #0a0b10; color: #fff; border-color: #494e5e; }
+.darts-page [data-color='white'] { background: #fffaf0; color: #141622; border-color: #fffaf0; }
+.darts-page [data-color='green'] { background: #087147; color: #fff; border-color: #3aad83; }
+.darts-page [data-color='red'] { background: #b51d37; color: #fff; border-color: #ef596a; }
+.darts-pad [data-valid='false']:not(:disabled) { opacity: .53; }
+.darts-pad .darts-button:hover:not(:disabled) { filter: brightness(1.12); border-color: var(--dart-accent); }
+.darts-pad .darts-button:active:not(:disabled) { transform: translateY(2px); box-shadow: none; }
+.darts-color-tag { width: fit-content; padding: 5px 10px; border: 1px solid; border-radius: 40px; font-size: .82rem; font-weight: 750; }
+.darts-score-card .darts-color-tag { display: inline-block; margin-block: 6px; }
+.darts-card-details { grid-column: 1 / -1; margin-top: 6px; }
+.darts-card-details summary { font-size: .8rem; cursor: pointer; overflow-wrap: anywhere; color: var(--muted); }
+.darts-card-details .darts-bingo { margin-top: 8px; gap: 3px; }
+.darts-bingo { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; }
+.darts-bingo > span {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: clamp(32px, 5vw, 46px);
+  font-weight: 750;
+  border: 1px solid;
+  border-radius: 8px;
+  font-variant-numeric: tabular-nums;
+}
+.darts-card-details .darts-bingo > span { min-height: 28px; font-size: .78rem; }
+.darts-bingo [data-marked='true'] { background: #263d40; color: #86f1d0; border-color: #72dab7; text-decoration: line-through; }
+.darts-bingo [data-line='true'] { background: #83f1c8; color: #0c362f; }
+.darts-bingo small { position: absolute; top: 0; right: 2px; font-size: .65rem; }
+.darts-clock { display: grid; gap: 16px; }
+.darts-timer-saving {
+  position: fixed;
+  inset: auto 10px 10px auto;
+  z-index: 3;
+  margin: 0;
+  padding: 6px 12px;
+  background: #22263c;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  font-size: .82rem;
+  pointer-events: none;
+}
+.darts-clock [role='timer'] { text-align: center; font-size: clamp(2.4rem, 11vw, 4rem); line-height: 1.2; letter-spacing: -.05em; }
+.darts-clock [role='timer'], .darts-time { font-variant-numeric: tabular-nums; }
+.darts-clock-track { display: grid; grid-template-columns: repeat(20, 1fr); gap: 3px; }
+.darts-clock-track span { height: 7px; border-radius: 3px; background: #363c57; }
+.darts-clock-track [data-hit='true'] { background: #83f1c8; }
+.darts-clock-actions { display: grid; grid-template-columns: 2fr 1fr; gap: 8px; }
+.darts-clock .darts-button { min-height: 60px; font-size: 1.08rem; }
 .darts-bull { grid-column: span 2; }
 .darts-miss { grid-column: span 3; }
 .darts-preview { display: grid; gap: 3px; }

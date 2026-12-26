@@ -5,18 +5,44 @@ export const DART_FIELDS = [...Array.from({ length: 20 }, (_, index) => index + 
 export type Multiplier = 1 | 2 | 3;
 export type Dart = { field: number; multiplier: Multiplier };
 export type DartsPlayer = { id: string; name: string };
+export const MODES = { x01: 'X01', clock: 'Najszybsze kółko', colors: 'Kolory', bingo: 'Bingo' };
+export type Mode = keyof typeof MODES;
+export type Color = 'black' | 'white';
+export const COLOR_NAMES = { black: 'Czarne', white: 'Białe' };
+const blackFields = new Set([20, 18, 13, 10, 2, 3, 7, 8, 14, 12]);
+
+export function dartColor({ field, multiplier }: Dart) {
+  if (!field) return null;
+  if (field === 25) return multiplier === 2 ? 'red' : 'green';
+  const black = blackFields.has(field);
+  if (multiplier === 1) return black ? 'black' : 'white';
+  return black ? 'red' : 'green';
+}
+
+export function gameLabel(rules: DartsRules) {
+  if (!rules.mode || rules.mode === 'x01') return String(rules.startScore);
+  return rules.mode === 'colors' ? `Kolory · ${rules.startScore}` : MODES[rules.mode];
+}
+
+export function formatTime(ms: number) {
+  const seconds = Math.floor(ms / 1000);
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')},${String(Math.floor(ms / 10) % 100).padStart(2, '0')}`;
+}
+
 export type DartsRules = {
+  mode?: Mode;
   startScore: typeof START_SCORES[number];
   legCount: typeof LEG_COUNTS[number];
   doubleIn: boolean;
   doubleOut: boolean;
   legEnd: 'first' | 'all';
 };
-export type DartsTurn = { playerId: string; darts: Dart[] };
+export type DartsTurn = { playerId: string; darts: Dart[]; timeMs?: number | null };
 export type DartsGame = {
   rules: DartsRules;
   players: DartsPlayer[];
   legs: DartsTurn[][];
+  draws?: { colors: Color[]; cards: Dart[][] }[];
   draft: Dart[];
 };
 
@@ -41,9 +67,16 @@ type PlayerScore = {
   opened: boolean;
   points: number;
   dartsThrown: number;
+  color?: Color;
+  card?: Dart[];
+  marks?: number[];
+  startedAt?: number;
+  elapsed?: number;
 };
 
 type Visit = {
+  elapsed?: number;
+  marks?: number[];
   remaining: number;
   opened: boolean;
   points: number;
@@ -58,7 +91,35 @@ type Leg = {
   next: PlayerScore | null;
 };
 
-export function scoreVisit(rules: DartsRules, score: Pick<PlayerScore, 'remaining' | 'opened'>, darts: Dart[]): Visit {
+const rows = Array.from({ length: 5 }, (_, i) => Array.from({ length: 5 }, (_, j) => i * 5 + j));
+const columns = rows.map((_, column) => rows.map((row) => row[column]));
+const bingoLines = [...rows, ...columns,
+  [0, 6, 12, 18, 24], [4, 8, 12, 16, 20]];
+
+export function bingoLine(marks: number[]) {
+  return bingoLines.find((line) => line.every((cell) => marks.includes(cell)));
+}
+
+export function scoreVisit(rules: DartsRules, score: Pick<PlayerScore, 'remaining' | 'opened' | 'color' | 'card' | 'marks'>, darts: Dart[]): Visit {
+  if (rules.mode === 'bingo' || rules.mode === 'colors' || rules.mode === 'clock') {
+    const marks = rules.mode === 'bingo' ? [...(score.marks ?? [])] : undefined;
+    let points = 0;
+    for (const [index, dart] of darts.entries()) {
+      if (rules.mode === 'colors' && dartColor(dart) === score.color) points += dart.field;
+      if (rules.mode === 'clock' && dart.field === 21 - score.remaining) points = 1;
+      if (marks) {
+        const cell = score.card?.findIndex((item) => item.field === dart.field && item.multiplier === dart.multiplier) ?? -1;
+        if (cell >= 0 && !marks.includes(cell)) {
+          marks.push(cell);
+          points++;
+        }
+      }
+      if (points >= score.remaining || (marks && bingoLine(marks))) {
+        return { remaining: 0, opened: true, points, marks, dartsUsed: index + 1, outcome: 'checkout' };
+      }
+    }
+    return { remaining: score.remaining - points, opened: true, points, marks, dartsUsed: darts.length, outcome: 'scored' };
+  }
   let { remaining, opened } = score;
   for (const [index, dart] of darts.entries()) {
     if (!opened && dart.multiplier !== 2) continue;
@@ -86,6 +147,7 @@ const setupDarts = checkoutDarts.filter((dart) =>
 const openingDarts = [...checkoutDarts].sort((a, b) => Number(b.multiplier === 3) - Number(a.multiplier === 3));
 
 export function suggestCheckout(rules: DartsRules, preview: Visit, dartsLeft: number): Dart[] | null {
+  if (rules.mode && rules.mode !== 'x01') return null;
   const maxFinish = rules.doubleOut ? 50 : 60;
 
   function findRoute(score: Visit, limit: number): Dart[] | null {
@@ -121,30 +183,59 @@ export function suggestCheckout(rules: DartsRules, preview: Visit, dartsLeft: nu
 
 function replayLeg(game: DartsGame, legIndex: number): Leg | null {
   const { players, rules } = game;
-  const scores: PlayerScore[] = players.map((player) => ({
-    player, remaining: rules.startScore, opened: !rules.doubleIn, points: 0, dartsThrown: 0,
+  const race = rules.mode === 'clock';
+  const draw = game.draws?.[legIndex];
+  if (rules.mode === 'colors' && draw?.colors.length !== players.length) return null;
+  if (rules.mode === 'bingo' && (draw?.cards.length !== players.length || draw.cards.some((card) => card.length !== 25))) return null;
+  const scores: PlayerScore[] = players.map((player, index) => ({
+    player, remaining: race ? 20 : rules.mode === 'bingo' ? 25 : rules.startScore,
+    opened: rules.mode && rules.mode !== 'x01' ? true : !rules.doubleIn, points: 0, dartsThrown: 0,
+    color: draw?.colors[index], card: draw?.cards[index],
   }));
   const finishOrder: DartsPlayer[] = [];
   const visits: Leg['visits'] = [];
   let lastIndex = (legIndex + players.length - 1) % players.length;
-  const finishCount = rules.legEnd === 'first' ? 1 : players.length;
+  const finishCount = !race && rules.legEnd === 'first' ? 1 : players.length;
 
   for (const turn of game.legs[legIndex]) {
     const index = players.findIndex((player) => player.id === turn.playerId);
     const score = scores[index];
     if (!score || !score.remaining || finishOrder.length >= finishCount) return null;
 
+    let elapsed: number | undefined;
+    if (race) {
+      if (index !== (legIndex + finishOrder.length) % players.length || turn.timeMs == null
+        || !Number.isSafeInteger(turn.timeMs) || turn.timeMs < 0) return null;
+      if (score.startedAt === undefined) {
+        if (turn.darts.length) return null;
+        score.startedAt = turn.timeMs;
+      } else {
+        const [dart] = turn.darts;
+        if (turn.darts.length !== 1 || dart.multiplier !== 1 || (dart.field && dart.field !== 21 - score.remaining)
+          || turn.timeMs < (visits[visits.length - 1].timeMs ?? 0)) return null;
+      }
+      elapsed = turn.timeMs - score.startedAt;
+    } else if (!turn.darts.length || turn.timeMs != null) return null;
+
     const visit = scoreVisit(rules, score, turn.darts);
     if (visit.dartsUsed !== turn.darts.length) return null;
+    if (rules.mode && !race && rules.mode !== 'x01' && turn.darts.length < 3 && visit.outcome === 'scored') return null;
+    score.marks = visit.marks;
     score.remaining = visit.remaining;
     score.opened = visit.opened;
     score.points += visit.points;
     score.dartsThrown += visit.dartsUsed;
-    visits.push({ ...turn, ...visit, player: score.player });
+    if (visit.outcome === 'checkout') score.elapsed = elapsed;
+    visits.push({ ...turn, ...visit, elapsed, player: score.player });
     if (visit.outcome === 'checkout') finishOrder.push(score.player);
     lastIndex = index;
   }
 
+  if (race) {
+    finishOrder.sort((a, b) => scores[players.indexOf(a)].elapsed! - scores[players.indexOf(b)].elapsed!);
+    const next = finishOrder.length < finishCount ? scores[(legIndex + finishOrder.length) % players.length] : null;
+    return { scores, visits, finishOrder, next };
+  }
   const next = finishOrder.length >= finishCount ? null : (
     [...scores.slice(lastIndex + 1), ...scores.slice(0, lastIndex + 1)].find((score) => score.remaining > 0) ?? null
   );
@@ -166,7 +257,7 @@ export function replayGame(game: DartsGame) {
     dartsThrown: legs.reduce((sum, item) => sum + item.scores[index].dartsThrown, 0),
     wins: legs.filter((item) => !item.next && item.finishOrder[0]?.id === player.id).length,
   }));
-  if (game.draft.length && (!leg.next || scoreVisit(game.rules, leg.next, game.draft).dartsUsed !== game.draft.length)) {
+  if (game.draft.length && (game.rules.mode === 'clock' || !leg.next || scoreVisit(game.rules, leg.next, game.draft).dartsUsed !== game.draft.length)) {
     return null;
   }
   const target = legsToWin(game.rules.legCount);
@@ -193,6 +284,7 @@ export function parseDartsGame(raw: string | null): DartsGame | null {
   try {
     const game: DartsGame | null = raw ? JSON.parse(raw) : null;
     if (!game || !START_SCORES.includes(game.rules?.startScore) || !LEG_COUNTS.includes(game.rules.legCount)
+      || (game.rules.mode !== undefined && !Object.keys(MODES).includes(game.rules.mode))
       || typeof game.rules.doubleIn !== 'boolean' || typeof game.rules.doubleOut !== 'boolean'
       || !['first', 'all'].includes(game.rules.legEnd)) return null;
     if (!Array.isArray(game.players) || !game.players.length
@@ -200,7 +292,7 @@ export function parseDartsGame(raw: string | null): DartsGame | null {
       || new Set(game.players.map(({ id }) => id)).size !== game.players.length) return null;
     if (!Array.isArray(game.legs) || game.legs.length > game.rules.legCount
       || !game.legs.every((leg) => Array.isArray(leg) && leg.every((turn) => turn && Array.isArray(turn.darts)
-        && turn.darts.length > 0 && turn.darts.length <= 3 && turn.darts.every(isDart)))) return null;
+        && turn.darts.length <= 3 && turn.darts.every(isDart)))) return null;
     if (!Array.isArray(game.draft) || game.draft.length > 3 || !game.draft.every(isDart)) return null;
     return replayGame(game) ? game : null;
   } catch {

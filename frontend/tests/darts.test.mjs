@@ -1,3 +1,4 @@
+import { bingoLine, dartColor, formatTime } from '../src/darts/game.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { DART_FIELDS, average, parseDartsGame, replayGame, scoreVisit, shufflePlayers, suggestCheckout } from '../src/darts/game.ts';
@@ -13,6 +14,76 @@ const miss = dart(0);
 const tonEighty = (player) => turn(player, t20, t20, t20);
 const finish121 = (player) => turn(player, t20, dart(17, 3), dart(5, 2));
 const game = (legs, options = {}) => ({ players: [antek, julka], rules: { ...rules, ...options }, legs, draft: [] });
+
+test('keypad reflects board order for single, double, triple and both bulls', () => {
+  const wheel = [20, 1, 18, 4, 13, 6, 10, 15, 2, 17, 3, 19, 7, 16, 8, 11, 14, 9, 12, 5];
+  for (const [index, field] of wheel.entries()) {
+    assert.equal(dartColor(dart(field)), index % 2 ? 'white' : 'black');
+    assert.equal(dartColor(dart(field, 2)), index % 2 ? 'green' : 'red');
+    assert.equal(dartColor(dart(field, 3)), index % 2 ? 'green' : 'red');
+  }
+  assert.equal(dartColor(dart(25)), 'green');
+  assert.equal(dartColor(dart(25, 2)), 'red');
+  assert.equal(dartColor(miss), null);
+});
+
+test('colors reject other singles and multipliers, finish at or above target and restore the draw', () => {
+  const saved = { ...game([[turn(antek, dart(20), dart(1), t20), turn(julka, dart(1), dart(20), d20)]], { mode: 'colors' }),
+    draws: [{ colors: ['black', 'white'], cards: [] }] };
+  const { leg } = replayGame(saved);
+  assert.deepEqual(leg.scores.map((s) => s.points), [20, 1]);
+  assert.equal(scoreVisit(saved.rules, { ...leg.next, remaining: 3 }, [dart(20)]).outcome, 'checkout');
+  assert.equal(suggestCheckout(saved.rules, scoreVisit(saved.rules, { ...leg.next, remaining: 19 }, []), 3), null);
+  assert.deepEqual(parseDartsGame(JSON.stringify(saved)), saved);
+});
+
+test('Bingo checks exact segments once and recognizes all twelve lines and short final turns', () => {
+  const card = [...DART_FIELDS.slice(0, 18).map((field) => dart(field)), ...[1, 2, 3, 4, 5].map((field) => dart(field, 2)), t20, dart(19, 3)];
+  const saved = { ...game([[turn(antek, dart(1), dart(1), t20), turn(julka, miss, miss, miss)]], { mode: 'bingo' }),
+    draws: [{ cards: [card, [...card].reverse()], colors: [] }] };
+  const { leg } = replayGame(saved);
+  assert.deepEqual(leg.scores[0].marks, [0, 23]);
+  assert.deepEqual(scoreVisit(saved.rules, leg.next, [dart(1, 2), dart(2, 3)]).marks, [0, 23, 18]);
+  assert.deepEqual(leg.scores[0].marks, [0, 23]);
+  for (const step of [1, 5, 6, 4]) {
+    const starts = step === 1 ? [0, 5, 10, 15, 20] : step === 5 ? [0, 1, 2, 3, 4] : [step === 6 ? 0 : 4];
+    for (const start of starts) {
+      const line = Array.from({ length: 5 }, (_, i) => start + i * step);
+      assert.deepEqual(bingoLine(line), line);
+      const shots = line.map((index) => card[index]);
+      saved.legs = [[turn(antek, ...shots.slice(0, 3)), turn(julka, miss, miss, miss), turn(antek, ...shots.slice(3))]];
+      assert.equal(replayGame(saved).leg.finishOrder[0].id, antek.id);
+      assert.equal(replayGame(saved).leg.next, null);
+      saved.legs[0][2].darts.push(miss);
+      assert.equal(replayGame(saved), null);
+    }
+  }
+});
+
+test('clock saves starts, misses and progress, waits for each runner and ranks by elapsed time', () => {
+  function run(player, start, step) {
+    const turns = [{ ...turn(player), timeMs: start }, { ...turn(player, miss), timeMs: start + 5 }];
+    for (let i = 1; i <= 20; i++) turns.push({ ...turn(player, dart(i)), timeMs: start + i * step });
+    return turns;
+  }
+  const first = run(antek, 1000, 3000);
+  const second = run(julka, 90000, 2000);
+  const options = { mode: 'clock', legCount: 1 };
+  const partial = game([first.slice(0, 6)], options);
+  assert.deepEqual(parseDartsGame(JSON.stringify(partial)), partial);
+  assert.equal(replayGame(partial).leg.next.remaining, 16);
+  assert.equal(replayGame(partial).leg.next.startedAt, 1000);
+  assert.equal(replayGame(game([first], options)).leg.next.player.id, julka.id);
+  const saved = game([[...first, ...second]], options);
+  const result = replayGame(saved);
+  assert.equal(result.finished, true);
+  assert.equal(result.leg.finishOrder[0].id, julka.id);
+  assert.equal(result.totals[1].wins, 1);
+  assert.equal(formatTime(result.leg.scores[0].elapsed), '1:00,00');
+  assert.equal(result.leg.scores[0].dartsThrown, 21);
+  assert.equal(replayGame(game([[first[0], { ...turn(antek, dart(3)), timeMs: 2000 }]], options)), null);
+  assert.equal(replayGame(game([[first[0], { ...turn(antek, miss), timeMs: 0 }]], options)), null);
+});
 
 test('double-in waits for a double while counting earlier darts', () => {
   const score = scoreVisit({ ...rules, doubleIn: true }, { remaining: 301, opened: false }, [t20, d20, dart(19, 3)]);

@@ -5,7 +5,7 @@ import { DartsBoard } from './DartsBoard';
 import { DartsLobby } from './DartsLobby';
 import { DartsSetup } from './DartsSetup';
 import { DartsStatsView } from './DartsStatsView';
-import { dartLabel, replayGame, type Dart, type DartsGame, type DartsPlayer } from './game';
+import { dartLabel, gameLabel, replayGame, type Dart, type DartsGame, type DartsPlayer } from './game';
 import { clearLegacyGame, lastMatchId, legacyMatchId, newMatchId, readLegacyGame, rememberMatch, storeDraft, storedDraft } from './session';
 import type { DartsMatch, DartsMatchSummary } from './types';
 import './darts.css';
@@ -95,7 +95,7 @@ export default function DartsView({ activeProfile }: { activeProfile: Profile })
     if (blocked || writing.current) return;
     const names = item.players.map((player) => player.name).join(' · ');
     const date = new Date(item.updated_at).toLocaleString('pl-PL');
-    if (!window.confirm(`Usunąć mecz ${names} (${item.rules.startScore}, ${date})? Wynik zniknie na stałe z historii i statystyk wszystkich graczy.`)) return;
+    if (!window.confirm(`Usunąć mecz ${names} (${gameLabel(item.rules)}, ${date})? Wynik zniknie na stałe z historii i statystyk wszystkich graczy.`)) return;
     writing.current = true;
     setLoading(true);
     setError('');
@@ -203,7 +203,7 @@ export default function DartsView({ activeProfile }: { activeProfile: Profile })
         <h1>Dart</h1>
         {(screen === 'board' || screen === 'stats') && <button className="darts-button" type="button" onClick={showLobby} disabled={loading || saving}>Lista meczów</button>}
       </header>
-      {saving && <p className="darts-muted" role="status">Zapisywanie meczu…</p>}
+      {saving && <p className={game?.rules.mode === 'clock' ? 'darts-timer-saving' : 'darts-muted'} role="status">Zapisywanie meczu…</p>}
       {notice && <p className="darts-muted" role="status">{notice}</p>}
       {error && <div className="darts-save-error">
         <p className="darts-error" role="alert">{error}</p>

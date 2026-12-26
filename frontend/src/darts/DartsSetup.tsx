@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { LEG_COUNTS, START_SCORES, legsToWin, shufflePlayers, type DartsGame, type DartsPlayer, type DartsRules } from './game';
+import { LEG_COUNTS, MODES, START_SCORES, legsToWin, shufflePlayers, type DartsGame, type DartsPlayer, type DartsRules, type Mode } from './game';
 
 type Props = {
   players: DartsPlayer[];
@@ -23,6 +23,7 @@ export function DartsSetup({ players, previousGame, saving, onAddGuest, onStart,
   const [rules, setRules] = useState<DartsRules>(previousGame?.rules ?? {
     startScore: 501, legCount: 3, doubleIn: false, doubleOut: true, legEnd: 'first',
   });
+  const mode = rules.mode ?? 'x01';
   const [guestName, setGuestName] = useState('');
   const [guestError, setGuestError] = useState('');
   const [addingGuest, setAddingGuest] = useState(false);
@@ -52,28 +53,49 @@ export function DartsSetup({ players, previousGame, saving, onAddGuest, onStart,
       <section className="panel darts-panel" aria-labelledby="darts-rules-heading">
         <h2 id="darts-rules-heading">Zasady gry</h2>
         <fieldset className="darts-fieldset">
-          <legend>Punkty na start</legend>
+          <legend>Tryb gry</legend>
+          <div className="darts-segments darts-modes">
+            {(Object.keys(MODES) as Mode[]).map((value) => (
+              <button key={value} type="button" className="darts-button" aria-pressed={mode === value}
+                onClick={() => setRules({ ...rules, mode: value })}>{MODES[value]}</button>
+            ))}
+          </div>
+        </fieldset>
+        {mode === 'clock' && <p className="darts-muted">
+          Każdy po kolei gra na czas. Trafiaj numery od 1 do 20 w tej kolejności. Wygrywa najkrótszy czas.
+        </p>}
+        {mode === 'colors' && <p className="darts-muted">
+          W każdym legu losujesz czarne lub białe pola. Punkty dają tylko pojedyncze pola w Twoim kolorze.
+          Osiągnij lub przekrocz cel.
+        </p>}
+        {mode === 'bingo' && <p className="darts-muted">
+          Rzucajcie na zmianę po 3 lotki. Traf dokładnie pola ze swojej planszy 5 × 5 i ułóż rząd, kolumnę lub przekątną.
+          D oznacza podwójną, T potrójną.
+        </p>}
+        {(mode === 'x01' || mode === 'colors') && <fieldset className="darts-fieldset">
+          <legend>{mode === 'colors' ? 'Cel punktowy' : 'Punkty na start'}</legend>
           <div className="darts-segments">
             {START_SCORES.map((startScore) => (
               <button key={startScore} type="button" className="darts-button" aria-pressed={rules.startScore === startScore}
                 onClick={() => setRules({ ...rules, startScore })}>{startScore}</button>
             ))}
           </div>
-        </fieldset>
+        </fieldset>}
         <div className="darts-fields">
           <label>Maks. legów
             <select value={rules.legCount} onChange={(event) => setRules({ ...rules, legCount: Number(event.target.value) as DartsRules['legCount'] })}>
               {LEG_COUNTS.map((count) => <option key={count} value={count}>{count}</option>)}
             </select>
           </label>
-          <label>Zakończenie lega
+          {mode !== 'clock' && <label>Zakończenie lega
             <select value={rules.legEnd} onChange={(event) => setRules({ ...rules, legEnd: event.target.value === 'all' ? 'all' : 'first' })}>
               <option value="first">Pierwszy gracz zamknie</option>
               <option value="all">Wszyscy zamkną</option>
             </select>
-          </label>
+          </label>}
         </div>
         <p className="darts-muted">Best of {rules.legCount} · do {legsToWin(rules.legCount)} {rules.legCount === 1 ? 'wygranego lega' : 'wygranych legów'}</p>
+        {mode === 'x01' && <>
         <label className="darts-check">
           <input type="checkbox" checked={rules.doubleIn} onChange={(event) => setRules({ ...rules, doubleIn: event.target.checked })} />
           <span>Start od podwójnej <small>Double-in</small></span>
@@ -82,6 +104,7 @@ export function DartsSetup({ players, previousGame, saving, onAddGuest, onStart,
           <input type="checkbox" checked={rules.doubleOut} onChange={(event) => setRules({ ...rules, doubleOut: event.target.checked })} />
           <span>Zejście podwójną <small>Double-out</small></span>
         </label>
+        </>}
       </section>
 
       <section className="panel darts-panel" aria-labelledby="darts-players-heading">

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { DartsKeypad } from './DartsKeypad';
-import { average, dartLabel, legsToWin, replayGame, scoreVisit, suggestCheckout, type Dart, type DartsGame } from './game';
+import { BingoCard, DartsClock } from './DartsTargets';
+import { average, COLOR_NAMES, dartLabel, formatTime, gameLabel, legsToWin, replayGame, scoreVisit, suggestCheckout, type Dart, type DartsGame } from './game';
 
 type Props = {
   game: DartsGame;
@@ -26,11 +27,13 @@ export function DartsBoard({ game, progress, disabled, onSave, onDraftChange, on
   const currentTurns = legs[legs.length - 1];
   const visibleLeg = progress.legs[historyIndex ?? legs.length - 1] ?? leg;
   const next = leg.next;
+  const mode = rules.mode ?? 'x01';
+  const race = mode === 'clock';
   const preview = next && scoreVisit(rules, next, draft);
 
-  function saveVisit() {
-    if (disabled || !next || !preview || (draft.length < 3 && preview.outcome === 'scored')) return;
-    const updatedTurns = [...currentTurns, { playerId: next.player.id, darts: draft }];
+  function saveVisit(darts: Dart[], timeMs?: number) {
+    if (disabled || !next || !preview || (!race && darts.length < 3 && preview.outcome === 'scored')) return;
+    const updatedTurns = [...currentTurns, { playerId: next.player.id, darts, timeMs }];
     onSave({ ...game, legs: [...legs.slice(0, -1), updatedTurns], draft: [] });
     setCorrectionError('');
   }
@@ -63,7 +66,7 @@ export function DartsBoard({ game, progress, disabled, onSave, onDraftChange, on
       <section className="panel darts-panel" aria-labelledby="darts-score-heading">
         <div className="darts-board-head">
           <div>
-            <p className="eyebrow">X01 · {rules.startScore}{rules.doubleIn && ' · Double-in'}{rules.doubleOut && ' · Double-out'}</p>
+            <p className="eyebrow">{gameLabel(rules)}{mode === 'x01' && rules.doubleIn && ' · Double-in'}{mode === 'x01' && rules.doubleOut && ' · Double-out'}</p>
             <h2 id="darts-score-heading">Leg {legs.length} z {rules.legCount}</h2>
             <p className="darts-muted">Do wygrania meczu · {legsToWin(rules.legCount)} {rules.legCount === 1 ? 'leg' : 'legi'}</p>
           </div>
@@ -81,18 +84,29 @@ export function DartsBoard({ game, progress, disabled, onSave, onDraftChange, on
                   {place > 0 && <span>Miejsce {place}</span>}
                   {active && <span>Rzuca</span>}
                 </div>
-                <p className="darts-remaining" aria-label={`${score.remaining} punktów do zejścia`}><strong>{score.remaining}</strong><span>pkt do zejścia</span></p>
+                {mode === 'x01' && <p className="darts-remaining"><strong>{score.remaining}</strong><span>pkt do zejścia</span></p>}
+                {score.color && <span className="darts-color-tag" data-color={score.color}>{COLOR_NAMES[score.color]}</span>}
+                {score.card && <p className="darts-remaining"><strong>{score.marks?.length ?? 0}</strong><span>z 25 pól</span></p>}
+                {race && <strong className="darts-time">{score.elapsed === undefined ? `${score.points}/20` : formatTime(score.elapsed)}</strong>}
                 {next && !score.opened && <p className="darts-waiting">Czeka na podwójną</p>}
                 <dl className="darts-score-metrics">
-                  <div><dt>Śr. lega</dt><dd>{displayAverage(score.points, score.dartsThrown)}</dd></div>
-                  <div><dt>Śr. meczu</dt><dd>{displayAverage(total.points, total.dartsThrown)}</dd></div>
+                  {mode === 'x01' && <>
+                    <div><dt>Śr. lega</dt><dd>{displayAverage(score.points, score.dartsThrown)}</dd></div>
+                    <div><dt>Śr. meczu</dt><dd>{displayAverage(total.points, total.dartsThrown)}</dd></div>
+                  </>}
+                  {score.color && <><div><dt>Punkty</dt><dd>{score.points}</dd></div><div><dt>Do celu</dt><dd>{score.remaining}</dd></div></>}
+                  {(score.card || race) && <div><dt>Lotki</dt><dd>{score.dartsThrown}</dd></div>}
                   <div><dt>Wygrane legi</dt><dd>{total.wins}</dd></div>
                 </dl>
+                {score.card && !active && <details className="darts-card-details" open={!next && place === 1}>
+                  <summary>Plansza · {score.player.name}</summary>
+                  <BingoCard card={score.card} marks={score.marks ?? []} />
+                </details>}
               </article>
             );
           })}
         </div>
-        <p className="darts-muted darts-average-note">Punkty do zejścia · średnie na 3 lotki</p>
+        {mode === 'x01' && <p className="darts-muted darts-average-note">Punkty do zejścia · średnie na 3 lotki</p>}
       </section>
 
       <div className="darts-game-grid">
@@ -100,9 +114,18 @@ export function DartsBoard({ game, progress, disabled, onSave, onDraftChange, on
           {next && preview ? (
             <>
               <h2 id="darts-turn-heading">Kolejka · {next.player.name}</h2>
-              <DartsKeypad key={`${legs.length}:${leg.visits.length}`} draft={draft} points={preview.points}
-                remaining={preview.remaining} outcome={preview.outcome} checkout={suggestCheckout(rules, preview, 3 - draft.length)}
-                disabled={disabled} onDraftChange={onDraftChange} onSave={saveVisit} />
+              {race ? (
+                <DartsClock startedAt={next.startedAt} target={21 - next.remaining} disabled={disabled}
+                  onThrow={(field) => saveVisit(field === undefined ? [] : [{ field, multiplier: 1 }], Date.now())} />
+              ) : (
+                <>
+                  {next.card && <BingoCard card={next.card} marks={preview.marks ?? []} />}
+                  <DartsKeypad key={`${legs.length}:${leg.visits.length}`} draft={draft} points={preview.points}
+                    color={next.color} bingo={!!next.card} remaining={preview.remaining} outcome={preview.outcome}
+                    checkout={suggestCheckout(rules, preview, 3 - draft.length)}
+                    disabled={disabled} onDraftChange={onDraftChange} onSave={() => saveVisit(draft)} />
+                </>
+              )}
             </>
           ) : (
             <div className="darts-result" role="status">
@@ -137,13 +160,14 @@ export function DartsBoard({ game, progress, disabled, onSave, onDraftChange, on
                   <li key={index}>
                     <div className="darts-history-copy">
                       <strong>{visit.player.name}</strong>
-                      <span>{visit.darts.map(dartLabel).join(' · ')}</span>
+                      <span>{visit.darts.length ? visit.darts.map(dartLabel).join(' · ') : 'Start stopera'}</span>
                     </div>
                     <div className="darts-history-result">
-                      <strong>{visit.points} pkt</strong>
+                      <strong>{visit.elapsed !== undefined ? formatTime(visit.elapsed)
+                        : `${visit.points} ${mode === 'bingo' ? 'pól' : 'pkt'}`}</strong>
                       {visit.outcome !== 'scored' && <span>{visit.outcome === 'bust' ? 'Bust' : 'Zamknięcie'}</span>}
                     </div>
-                    {visibleLeg === leg && <button className="darts-button darts-remove" type="button" disabled={disabled || draft.length > 0}
+                    {visibleLeg === leg && (!race || index === currentTurns.length - 1) && <button className="darts-button darts-remove" type="button" disabled={disabled || draft.length > 0}
                       aria-label={`Usuń kolejkę ${index + 1} gracza ${visit.player.name}`}
                       onClick={() => removeVisit(index)}>Usuń</button>}
                   </li>

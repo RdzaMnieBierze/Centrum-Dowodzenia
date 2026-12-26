@@ -1,3 +1,4 @@
+import { gameLabel } from './game';
 import type { DartsMatchSummary } from './types';
 
 const dateFormat = new Intl.DateTimeFormat('pl-PL', { dateStyle: 'medium', timeStyle: 'short' });
@@ -51,7 +52,7 @@ export function DartsLobby({ matches, busy, canStart, canImport, onStart, onImpo
                         <small>{date}</small>
                       </span>
                       <span>
-                        <strong>{match.rules.startScore}</strong>
+                        <strong>{gameLabel(match.rules)}</strong>
                         <small>{match.finished_at
                           ? (match.winner_ids.length > 1 ? `Remis · ${winners}` : winners)
                           : `Leg ${match.current_leg} z ${match.rules.legCount}`}</small>
