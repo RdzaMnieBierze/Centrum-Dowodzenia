@@ -443,3 +443,16 @@
   .darts-average-legend-item { font-size: .8rem; }
   .darts-average-chart-svg { min-width: 480px; }
 }
+
+
+.darts-stats-table-scroll { width: 100%; overflow-x: auto; overscroll-behavior-x: contain; }
+.darts-format-table { min-width: 720px; table-layout: auto; }
+.darts-fields-table { min-width: 500px; table-layout: auto; }
+.darts-sort-button {
+  display: inline-flex; align-items: center; justify-content: center; gap: .25rem;
+  padding: 2px 3px; border: 0; color: inherit; background: transparent;
+  font: inherit; font-weight: inherit; cursor: pointer;
+}
+.darts-sort-button:hover { color: #e0bb70; }
+.darts-sort-button:focus-visible { outline: 2px solid #e5c779; outline-offset: 2px; border-radius: 4px; }
+.darts-sort-indicator { color: #e0bb70; font-size: .85em; }

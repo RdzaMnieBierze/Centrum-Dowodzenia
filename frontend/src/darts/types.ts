@@ -39,6 +39,7 @@ type DartsCounts = DartsScoring & {
   match_draws: number;
   legs_finished: number;
   leg_wins: number;
+  visits_60: number;
   visits_100: number;
   visits_140: number;
   visits_180: number;
@@ -48,6 +49,7 @@ type DartsLegScore = DartsScoring & {
   time_ms?: number | null;
   leg: number;
   completed: boolean;
+  finished: boolean;
   won: boolean;
   finished_at: string | null;
 };

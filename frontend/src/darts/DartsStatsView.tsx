@@ -5,6 +5,26 @@ import type { DartsStatistics } from './types';
 import { DartsAverageChart } from './DartsAverageChart';
 
 type MatchResult = DartsStatistics['matches'][number];
+type FieldStatistic = DartsStatistics['fields'][number];
+type FieldSortKey = keyof FieldStatistic;
+type SortDirection = 'asc' | 'desc';
+
+const fieldColumns: Array<{ key: FieldSortKey; label: string }> = [
+  { key: 'field', label: 'Pole' },
+  { key: 'single', label: '×1' },
+  { key: 'double', label: '×2' },
+  { key: 'triple', label: '×3' },
+  { key: 'hits', label: 'Razem' },
+  { key: 'percent_of_darts', label: 'Udział' },
+];
+
+function compareFields(a: FieldStatistic, b: FieldStatistic, key: FieldSortKey) {
+  const left = a[key];
+  const right = b[key];
+  if (left === null) return right === null ? 0 : 1;
+  if (right === null) return -1;
+  return left - right;
+}
 
 function legResult(mode: MatchResult['mode'], leg: MatchResult['legs'][number]) {
   if (mode === 'clock') return leg.time_ms == null ? 'W trakcie' : formatTime(leg.time_ms);
@@ -27,6 +47,7 @@ function recordLink(record: { match_id: string; leg: number } | null, onOpenMatc
 export function DartsStatsView({ onOpenMatch }: { onOpenMatch: (id: string) => void }) {
   const [stats, setStats] = useState<DartsStatistics | null>(null);
   const [error, setError] = useState('');
+  const [fieldSort, setFieldSort] = useState<{ key: FieldSortKey; direction: SortDirection }>({ key: 'field', direction: 'asc' });
   const load = useCallback(async () => {
     setError('');
     try { setStats(await api.dartsStatistics()); }
@@ -41,6 +62,19 @@ export function DartsStatsView({ onOpenMatch }: { onOpenMatch: (id: string) => v
   if (!stats) return <p className="darts-muted" role="status">Wczytywanie statystyk…</p>;
   const { summary, by_format, fields, multipliers, matches } = stats;
   const best = summary.best_leg;
+  const sortedFields = [...fields].sort((a, b) => {
+    const result = compareFields(a, b, fieldSort.key);
+    return fieldSort.direction === 'asc' ? result : -result;
+  });
+  const clockTimes = matches.filter((match) => match.mode === 'clock')
+    .flatMap((match) => match.legs.map((leg) => leg.time_ms).filter((time): time is number => time != null));
+  const bestClockTime = clockTimes.length ? Math.min(...clockTimes) : null;
+  const bingoLegDarts = matches.filter((match) => match.mode === 'bingo')
+    .flatMap((match) => match.legs.filter((leg) => leg.finished).map((leg) => leg.darts_thrown));
+  const minBingoDarts = bingoLegDarts.length ? Math.min(...bingoLegDarts) : null;
+  const averageBingoDarts = bingoLegDarts.length
+    ? bingoLegDarts.reduce((total, darts) => total + darts, 0) / bingoLegDarts.length
+    : null;
 
   return (
     <>
@@ -56,18 +90,28 @@ export function DartsStatsView({ onOpenMatch }: { onOpenMatch: (id: string) => v
             {best?.finished_at && <small>{dateFormat.format(new Date(best.finished_at))}</small>}{recordLink(best, onOpenMatch)}</div>
           <div><dt>Najlepsza kolejka z 3 lotek</dt><dd>{number(summary.best_visit?.points ?? null)}</dd>{recordLink(summary.best_visit, onOpenMatch)}</div>
           <div><dt>Najwyższe zejście</dt><dd>{number(summary.highest_checkout?.points ?? null)}</dd>{recordLink(summary.highest_checkout, onOpenMatch)}</div>
-          <div><dt>Kolejki 100+ · 140+ · 180</dt><dd>{summary.visits_100} · {summary.visits_140} · {summary.visits_180}</dd></div>
+          <div><dt>Kolejki 60+ · 100+ · 140+ · 180</dt><dd>{summary.visits_60} · {summary.visits_100} · {summary.visits_140} · {summary.visits_180}</dd></div>
         </dl>
-        <table className="darts-stats-table">
-          <caption>Wyniki według formatu</caption>
-          <thead><tr><th>Format</th><th>Mecze</th><th>Wygrane</th><th>Śr. na 3</th></tr></thead>
-          <tbody>{by_format.map((mode) => <tr key={mode.start_score}>
-            <th scope="row">{mode.start_score}</th><td>{mode.matches}</td><td>{mode.match_wins}</td><td>{number(mode.average)}</td>
-          </tr>)}
-          {stats.other_modes?.map((row) => <tr key={row.mode}>
-            <th scope="row">{MODES[row.mode]}</th><td>{row.matches}</td><td>{row.mode === 'clock' ? '—' : row.match_wins}</td><td>—</td>
-          </tr>)}</tbody>
-        </table>
+        <div className="darts-stats-table-scroll">
+          <table className="darts-stats-table darts-format-table">
+            <caption>Wyniki według formatu</caption>
+            <thead><tr>
+              <th scope="col">Format</th><th scope="col">Mecze</th><th scope="col">Wygrane</th><th scope="col">Śr. na 3</th>
+              <th scope="col">Najlepszy czas</th><th scope="col">Bingo · min. lotek</th><th scope="col">Bingo · śr. lotek</th>
+            </tr></thead>
+            <tbody>{by_format.map((mode) => <tr key={mode.start_score}>
+              <th scope="row">{mode.start_score}</th><td>{mode.matches}</td><td>{mode.match_wins}</td><td>{number(mode.average)}</td>
+              <td>—</td><td>—</td><td>—</td>
+            </tr>)}
+            {stats.other_modes?.map((row) => <tr key={row.mode}>
+              <th scope="row">{MODES[row.mode]}</th>
+              <td>{row.matches}</td><td>{row.mode === 'clock' ? '—' : row.match_wins}</td><td>—</td>
+              <td>{row.mode === 'clock' && bestClockTime !== null ? formatTime(bestClockTime) : '—'}</td>
+              <td>{row.mode === 'bingo' && minBingoDarts !== null ? minBingoDarts : '—'}</td>
+              <td>{row.mode === 'bingo' && averageBingoDarts !== null ? number(averageBingoDarts) : '—'}</td>
+            </tr>)}</tbody>
+          </table>
+        </div>
       </section>
 
       <DartsAverageChart matches={matches} />
@@ -82,14 +126,26 @@ export function DartsStatsView({ onOpenMatch }: { onOpenMatch: (id: string) => v
         </dl>
         <details className="darts-stats-details">
           <summary>Rozkład pól 1–20 i 25</summary>
-          <table className="darts-stats-table">
-            <thead><tr><th>Pole</th><th>×1</th><th>×2</th><th>×3</th><th>Razem</th><th>Udział</th></tr></thead>
-            <tbody>{fields.map((field) => <tr key={field.field}>
-              <th scope="row">{field.field}</th><td>{field.single}</td><td>{field.double}</td><td>{field.field === 25 ? '—' : field.triple}</td>
-              <td>{field.hits}</td>
-              <td>{field.percent_of_darts === null ? '—' : `${number(field.percent_of_darts)}%`}</td>
-            </tr>)}</tbody>
-          </table>
+          <div className="darts-stats-table-scroll">
+            <table className="darts-stats-table darts-fields-table">
+              <thead><tr>{fieldColumns.map((column) => <th key={column.key} scope="col"
+                aria-sort={fieldSort.key === column.key ? (fieldSort.direction === 'asc' ? 'ascending' : 'descending') : 'none'}>
+                <button className="darts-sort-button" type="button" aria-label={'Sortuj według: ' + column.label}
+                  onClick={() => setFieldSort((current) => current.key === column.key
+                    ? { key: column.key, direction: current.direction === 'asc' ? 'desc' : 'asc' }
+                    : { key: column.key, direction: column.key === 'field' ? 'asc' : 'desc' })}>
+                  {column.label}<span className="darts-sort-indicator" aria-hidden="true">
+                    {fieldSort.key === column.key ? (fieldSort.direction === 'asc' ? '↑' : '↓') : '↕'}
+                  </span>
+                </button>
+              </th>)}</tr></thead>
+              <tbody>{sortedFields.map((field) => <tr key={field.field}>
+                <th scope="row">{field.field}</th><td>{field.single}</td><td>{field.double}</td><td>{field.field === 25 ? '—' : field.triple}</td>
+                <td>{field.hits}</td>
+                <td>{field.percent_of_darts === null ? '—' : number(field.percent_of_darts) + '%'}</td>
+              </tr>)}</tbody>
+            </table>
+          </div>
         </details>
       </section>
 

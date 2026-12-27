@@ -5,7 +5,7 @@ from app.models.darts import DART_FIELDS, DartsMatch, replay_game
 
 COUNT_KEYS = (
     "points", "darts_thrown", "misses", "matches", "matches_finished", "match_wins", "match_draws",
-    "legs_finished", "leg_wins", "visits_100", "visits_140", "visits_180",
+    "legs_finished", "leg_wins", "visits_60", "visits_100", "visits_140", "visits_180",
 )
 
 
@@ -62,6 +62,7 @@ def darts_statistics(player_id: str, matches: list[DartsMatch]):
                         counts["misses"] += 1
                 if mode != "x01":
                     continue
+                counts["visits_60"] += int(visit.points >= 60)
                 counts["visits_100"] += int(visit.points >= 100)
                 counts["visits_140"] += int(visit.points >= 140)
                 counts["visits_180"] += int(visit.points == 180)
@@ -74,7 +75,8 @@ def darts_statistics(player_id: str, matches: list[DartsMatch]):
 
             leg_score = {
                 **_scoring(leg_points, leg_darts),
-                "leg": index, "completed": completed, "won": leg_won, "finished_at": match.leg_finished_at[index - 1],
+                "leg": index, "completed": completed, "finished": player_id in leg.finish_order,
+                "won": leg_won, "finished_at": match.leg_finished_at[index - 1],
             }
             if mode == "clock":
                 leg_score["time_ms"] = leg.times.get(player_id)
