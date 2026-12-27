@@ -1,8 +1,9 @@
 import { useRef, useState, type DragEvent, type PointerEvent } from 'react';
-import type { DashboardApp } from '../types';
+import type { DashboardApp, Profile } from '../types';
 import { DashboardIcon } from './DashboardIcon';
 
 type Props = {
+  activeProfile: Profile;
   apps: DashboardApp[];
   onOrderChange: (order: string[]) => void;
   onOpenApp: (id: string) => void;
@@ -21,7 +22,6 @@ function CardContent({ app, compact }: { app: DashboardApp; compact: boolean }) 
         <span className={`app-card-status${app.enabled ? ' ready' : ''}`}>{app.status}</span>
       </div>
       <div className="app-card-copy">
-        <p className="app-card-dev">{app.id}</p>
         <h2>{app.name}</h2>
         <p>{app.description}</p>
       </div>
@@ -40,7 +40,7 @@ function moveItem(order: string[], sourceId: string, targetId: string) {
   return next;
 }
 
-export function CustomizableDashboardView({ apps, onOrderChange, onOpenApp }: Props) {
+export function CustomizableDashboardView({ activeProfile, apps, onOrderChange, onOpenApp }: Props) {
   const [viewMode, setViewMode] = useState<ViewMode>(() => {
     try {
       return window.localStorage.getItem('centrum-dashboard-view') === 'icons' ? 'icons' : 'details';
@@ -55,6 +55,10 @@ export function CustomizableDashboardView({ apps, onOrderChange, onOpenApp }: Pr
   const pointerTargetRef = useRef<string | null>(null);
 
   const order = apps.map((app) => app.id);
+  const readyCount = apps.filter((app) => app.enabled).length;
+  const today = new Date();
+  const dateText = new Intl.DateTimeFormat('pl-PL', { weekday: 'long', day: 'numeric', month: 'long' }).format(today);
+  const dateTime = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
 
   function changeViewMode(mode: ViewMode) {
     setViewMode(mode);
@@ -130,9 +134,23 @@ export function CustomizableDashboardView({ apps, onOrderChange, onOpenApp }: Pr
   }
 
   return (
-    <main className="dashboard">
+    <main className="dashboard dashboard-command">
+      <section className="dashboard-utility" aria-label="Stan Centrum">
+        <div className="dashboard-utility-date">
+          <span className="dashboard-live-dot" aria-hidden="true" />
+          <time dateTime={dateTime}>{dateText}</time>
+        </div>
+        <div className="dashboard-utility-readiness">
+          <span>MODUŁY GOTOWE</span>
+          <strong>{String(readyCount).padStart(2, '0')}<small> / {String(apps.length).padStart(2, '0')}</small></strong>
+        </div>
+        <div className="dashboard-utility-profile">
+          <span className="dashboard-profile-mark" aria-hidden="true">{activeProfile.username.slice(0, 1).toLocaleUpperCase('pl-PL')}</span>
+          <span><small>AKTYWNY PROFIL</small><strong>{activeProfile.username}</strong></span>
+        </div>
+      </section>
       <section className="dashboard-heading">
-        <div><p className="eyebrow">Centrum pod ręką</p><h2>Wybierz podaplikację.</h2></div>
+        <div className="dashboard-section-title"><h2>Aplikacje</h2><span>{readyCount} gotowe · {apps.length - readyCount} w planach</span></div>
         <div className="dashboard-heading-actions">
           {viewMode === 'icons' && <button className={`dashboard-edit-button${isEditing ? ' active' : ''}`} type="button" aria-label={isEditing ? 'Zakończ edycję układu' : 'Edytuj układ'} title={isEditing ? 'Zakończ edycję układu' : 'Edytuj układ'} aria-pressed={isEditing} onClick={() => setIsEditing((current) => !current)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 16-.8 4.8L8 20l10.5-10.5-4-4L4 16Z" /><path d="m13.5 7.5 3 3M5 20l3.5-.5" /></svg></button>}
           <div className="dashboard-view-toggle" role="group" aria-label="Widok aplikacji">
@@ -141,7 +159,7 @@ export function CustomizableDashboardView({ apps, onOrderChange, onOpenApp }: Pr
           </div>
         </div>
       </section>
-      <div className={`app-grid${viewMode === 'icons' ? ' app-grid-icons' : ''}`}>
+      <div className={`app-grid dashboard-app-grid${viewMode === 'icons' ? ' app-grid-icons' : ''}`}>
         {apps.map((app, index) => <article className={`app-card app-card-${app.color}${app.enabled ? ' active' : ' disabled'}${draggedId === app.id ? ' dragging' : ''}${dropTargetId === app.id ? ' drop-target' : ''}`} data-dashboard-app-id={app.id} draggable={viewMode === 'details' || isEditing} onDragStart={(event) => handleDragStart(event, app.id)} onDragOver={(event) => handleDragOver(event, app.id)} onDrop={(event) => handleDrop(event, app.id)} onDragEnd={clearDrag} key={app.id}>
           {app.enabled ? <button className="app-card-open" type="button" aria-label={viewMode === 'icons' ? app.name : undefined} onClick={() => onOpenApp(app.id)}><CardContent app={app} compact={viewMode === 'icons'} /></button> : <div className="app-card-open" aria-label={app.name}><CardContent app={app} compact={viewMode === 'icons'} /></div>}
           {(viewMode === 'details' || isEditing) && <div className="app-card-actions" onPointerDown={(event) => event.stopPropagation()}>
