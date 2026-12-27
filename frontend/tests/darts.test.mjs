@@ -29,7 +29,7 @@ test('keypad reflects board order for single, double, triple and both bulls', ()
 
 test('colors count doubles and triples of the assigned number, including a short checkout', () => {
   const saved = { ...game([[turn(antek, dart(20), dart(1), t20), turn(julka, dart(1), dart(20), dart(1, 2))]], { mode: 'colors' }),
-    draws: [{ colors: ['black', 'white'], cards: [] }] };
+    draws: [{ colors: ['black', 'white'], cards: [], overshootCheckoutVisits: 0 }] };
   const { leg } = replayGame(saved);
   assert.deepEqual(leg.scores.map((s) => s.points), [80, 3]);
   const white = leg.scores[1];
