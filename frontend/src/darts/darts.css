@@ -424,3 +424,22 @@
   .darts-shell::after { opacity: .055; }
 }
 
+
+
+.darts-average-panel { overflow: hidden; }
+.darts-average-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; }
+.darts-average-heading .darts-muted { margin: .35rem 0 0; }
+.darts-average-legend { display: flex; flex-wrap: wrap; gap: .55rem 1.25rem; margin: 1rem 0 .4rem; }
+.darts-average-legend-item { display: inline-flex; align-items: center; gap: .45rem; color: #d7d4c9; font-size: .86rem; }
+.darts-average-legend-item i { width: .65rem; height: .65rem; border-radius: 50%; flex: 0 0 auto; }
+.darts-average-chart-scroll { width: 100%; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-color: #59604f transparent; }
+.darts-average-chart-svg { display: block; width: 100%; min-width: 520px; height: auto; overflow: visible; }
+.darts-average-grid { stroke: rgba(222, 209, 171, .12); stroke-width: 1; }
+.darts-average-axis-label { fill: #a7ad9f; font: 12px system-ui, sans-serif; }
+.darts-average-note { margin: .1rem 0 0; color: #a7ad9f; font-size: .82rem; }
+.darts-average-empty { margin: .75rem 0 0; color: #a7ad9f; }
+@media (max-width: 560px) {
+  .darts-average-legend { gap: .5rem .85rem; }
+  .darts-average-legend-item { font-size: .8rem; }
+  .darts-average-chart-svg { min-width: 480px; }
+}

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { api } from '../api';
 import { formatTime, MODES } from './game';
 import type { DartsStatistics } from './types';
+import { DartsAverageChart } from './DartsAverageChart';
 
 type MatchResult = DartsStatistics['matches'][number];
 
@@ -68,6 +69,8 @@ export function DartsStatsView({ onOpenMatch }: { onOpenMatch: (id: string) => v
           </tr>)}</tbody>
         </table>
       </section>
+
+      <DartsAverageChart matches={matches} />
 
       <section className="panel darts-panel">
         <h2>Trafienia</h2>
