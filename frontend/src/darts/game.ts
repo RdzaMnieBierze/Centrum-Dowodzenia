@@ -47,7 +47,7 @@ export type DartsGame = {
   rules: DartsRules;
   players: DartsPlayer[];
   legs: DartsTurn[][];
-  draws?: { colors: Color[]; cards: Dart[][]; singlesOnlyVisits?: number }[];
+  draws?: { colors: Color[]; cards: Dart[][]; singlesOnlyVisits?: number; overshootCheckoutVisits?: number }[];
   draft: Dart[];
 };
 
@@ -105,13 +105,16 @@ export function bingoLine(marks: number[]) {
   return bingoLines.find((line) => line.every((cell) => marks.includes(cell)));
 }
 
-export function scoreVisit(rules: DartsRules, score: Pick<PlayerScore, 'remaining' | 'opened' | 'color' | 'card' | 'marks'>, darts: Dart[], singlesOnly = false): Visit {
+export function scoreVisit(rules: DartsRules, score: Pick<PlayerScore, 'remaining' | 'opened' | 'color' | 'card' | 'marks'>, darts: Dart[], singlesOnly = false, allowOvershoot = false): Visit {
   if (rules.mode === 'bingo' || rules.mode === 'colors' || rules.mode === 'clock') {
     const marks = rules.mode === 'bingo' ? [...(score.marks ?? [])] : undefined;
     let points = 0;
     for (const [index, dart] of darts.entries()) {
       if (rules.mode === 'colors' && score.color && matchesColor(dart, score.color) && (!singlesOnly || dart.multiplier === 1)) {
         points += dart.field * dart.multiplier;
+        if (points > score.remaining && !allowOvershoot) {
+          return { remaining: score.remaining, opened: true, points: 0, marks, dartsUsed: index + 1, outcome: 'bust' };
+        }
       }
       if (rules.mode === 'clock' && dart.field === 21 - score.remaining) points = 1;
       if (marks) {
@@ -224,7 +227,11 @@ function replayLeg(game: DartsGame, legIndex: number): Leg | null {
       elapsed = turn.timeMs - score.startedAt;
     } else if (!turn.darts.length || turn.timeMs != null) return null;
 
-    const visit = scoreVisit(rules, score, turn.darts, visits.length < (draw?.singlesOnlyVisits ?? 0));
+    const visit = scoreVisit(
+      rules, score, turn.darts,
+      visits.length < (draw?.singlesOnlyVisits ?? 0),
+      visits.length < (draw?.overshootCheckoutVisits ?? 0),
+    );
     if (visit.dartsUsed !== turn.darts.length) return null;
     if (rules.mode && !race && rules.mode !== 'x01' && turn.darts.length < 3 && visit.outcome === 'scored') return null;
     score.marks = visit.marks;
@@ -301,6 +308,9 @@ export function parseDartsGame(raw: string | null): DartsGame | null {
       || !game.legs.every((leg) => Array.isArray(leg) && leg.every((turn) => turn && Array.isArray(turn.darts)
         && turn.darts.length <= 3 && turn.darts.every(isDart)))) return null;
     if (!Array.isArray(game.draft) || game.draft.length > 3 || !game.draft.every(isDart)) return null;
+    if (game.rules.mode === 'colors') game.draws?.forEach((draw, index) => {
+      if (draw.overshootCheckoutVisits === undefined) draw.overshootCheckoutVisits = game.legs[index]?.length ?? 0;
+    });
     return replayGame(game) ? game : null;
   } catch {
     return null;

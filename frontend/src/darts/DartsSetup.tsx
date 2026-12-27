@@ -75,7 +75,7 @@ export function DartsSetup({ players, previousGame, saving, onAddGuest, onStart,
         </p>}
         {mode === 'colors' && <p className="darts-muted">
           W każdym legu losujesz czarne lub białe sektory. Liczą się też ich podwójne i potrójne pola.
-          Osiągnij lub przekrocz cel.
+          Zejdź dokładnie do zera. Przekroczenie celu kończy kolejkę bustem i zeruje zdobyte w niej punkty.
         </p>}
         {mode === 'bingo' && <p className="darts-muted">
           Rzucajcie na zmianę po 3 lotki. Traf dokładnie pola ze swojej planszy 5 × 5 i ułóż rząd, kolumnę lub przekątną.

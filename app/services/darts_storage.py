@@ -15,6 +15,8 @@ def _restore(payload: str) -> DartsMatch:
         for draw, turns in zip(match.game.draws, match.game.legs):
             if "singlesOnlyVisits" not in draw.model_fields_set:
                 draw.singlesOnlyVisits = len(turns)
+            if "overshootCheckoutVisits" not in draw.model_fields_set:
+                draw.overshootCheckoutVisits = len(turns)
     # Older games could be waiting for another leg after the deciding win.
     if not match.finished_at and match.completed_legs > match.game.rules.legCount // 2:
         legs = replay_game(match.game)

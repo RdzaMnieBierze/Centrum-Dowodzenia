@@ -71,6 +71,8 @@ class LegDraw(BaseModel):
     colors: list[Literal["black", "white"]] = Field(default_factory=list)
     # Visits recorded before doubles and triples counted in Colors.
     singlesOnlyVisits: int = Field(default=0, ge=0)
+    # Older visits retain the previous over-target checkout rule.
+    overshootCheckoutVisits: int = Field(default=0, ge=0)
     cards: list[list[Dart]] = Field(default_factory=list)
 
 
@@ -120,7 +122,8 @@ BINGO_LINES = (
 
 
 def score_targets(rules: DartsRules, remaining: int, darts: list[Dart], draw: LegDraw,
-                  player_index: int, marks: set[int], *, singles_only: bool = False) -> Visit:
+                  player_index: int, marks: set[int], *, singles_only: bool = False,
+                  allow_overshoot: bool = False) -> Visit:
     points = 0
     for number, dart in enumerate(darts, 1):
         if rules.mode == "colors":
@@ -128,6 +131,8 @@ def score_targets(rules: DartsRules, remaining: int, darts: list[Dart], draw: Le
                 sector_color = "black" if dart.field in BLACK_FIELDS else "white"
                 if sector_color == draw.colors[player_index]:
                     points += dart.field * dart.multiplier
+                    if points > remaining and not allow_overshoot:
+                        return Visit(0, remaining, True, number, "bust")
         elif rules.mode == "bingo":
             card = draw.cards[player_index]
             if dart in card:
@@ -226,6 +231,7 @@ def replay_game(game: DartsGame) -> list[Leg]:
                 visit = score_targets(
                     rules, remaining, turn.darts, draw, player_ids.index(turn.playerId), marks[turn.playerId],
                     singles_only=len(visits) < draw.singlesOnlyVisits,
+                    allow_overshoot=len(visits) < draw.overshootCheckoutVisits,
                 )
                 if len(turn.darts) < 3 and visit.outcome == "scored":
                     raise ValueError("Zapisz trzy lotki lub zakończ kolejkę wygraną")

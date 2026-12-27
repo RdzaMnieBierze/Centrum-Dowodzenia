@@ -116,12 +116,18 @@ class DartsService:
                     if len(game.legs) != len(game.draws) + 1 or game.legs[-1]:
                         raise ValueError("Rozpocznij pusty leg, aby wylosować pola graczy")
                     game.draws.append(draw_leg(body.rules.mode, len(players)))
-                elif current and game.draws and game.draws[-1].singlesOnlyVisits:
-                    # Removing a legacy visit also moves the scoring boundary back one visit.
-                    cutoff = game.draws[-1].singlesOnlyVisits
+                elif current and game.draws:
+                    # Removing a legacy visit also moves its scoring boundaries back one visit.
+                    draw = game.draws[-1]
                     old, new = current.game.legs[-1], game.legs[-1]
-                    if len(new) < len(old) and new[:cutoff] != old[:cutoff]:
-                        game.draws[-1] = game.draws[-1].model_copy(update={"singlesOnlyVisits": cutoff - 1})
+                    if len(new) < len(old):
+                        update = {}
+                        if draw.singlesOnlyVisits and new[:draw.singlesOnlyVisits] != old[:draw.singlesOnlyVisits]:
+                            update["singlesOnlyVisits"] = draw.singlesOnlyVisits - 1
+                        if draw.overshootCheckoutVisits and new[:draw.overshootCheckoutVisits] != old[:draw.overshootCheckoutVisits]:
+                            update["overshootCheckoutVisits"] = draw.overshootCheckoutVisits - 1
+                        if update:
+                            game.draws[-1] = draw.model_copy(update=update)
             if current and current.game == game:
                 return current
             if current and current.revision != body.revision:

@@ -45,8 +45,14 @@ export function DartsBoard({ game, progress, disabled, onSave, onDraftChange, on
     const updatedGame = { ...game, legs: [...legs.slice(0, -1), updatedTurns] };
     const draws = game.draws;
     const draw = draws?.[legs.length - 1];
-    if (draws && draw?.singlesOnlyVisits && index < draw.singlesOnlyVisits) {
-      updatedGame.draws = [...draws.slice(0, -1), { ...draw, singlesOnlyVisits: draw.singlesOnlyVisits - 1 }];
+    if (draws && draw) {
+      updatedGame.draws = [...draws.slice(0, -1), {
+        ...draw,
+        singlesOnlyVisits: draw.singlesOnlyVisits && index < draw.singlesOnlyVisits
+          ? draw.singlesOnlyVisits - 1 : draw.singlesOnlyVisits,
+        overshootCheckoutVisits: draw.overshootCheckoutVisits && index < draw.overshootCheckoutVisits
+          ? draw.overshootCheckoutVisits - 1 : draw.overshootCheckoutVisits,
+      }];
     }
     if (!replayGame(updatedGame)) {
       setCorrectionError('Ta korekta zmienia późniejsze kolejki. Zacznij usuwanie od najnowszego wpisu.');

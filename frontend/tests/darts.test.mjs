@@ -36,7 +36,10 @@ test('colors count doubles and triples of the assigned number, including a short
   assert.equal(scoreVisit(saved.rules, white, [dart(1, 3), t20, d20]).points, 3);
   assert.equal(scoreVisit(saved.rules, white, [dart(25), dart(25, 2), miss]).points, 0);
   assert.equal(scoreVisit(saved.rules, { ...white, remaining: 3 }, [dart(1, 3)]).outcome, 'checkout');
-  assert.equal(scoreVisit(saved.rules, { ...leg.next, remaining: 19 }, [d20]).outcome, 'checkout');
+  assert.deepEqual(scoreVisit(saved.rules, { ...leg.next, remaining: 19 }, [d20]), {
+    remaining: 19, opened: true, points: 0, dartsUsed: 1, outcome: 'bust',
+  });
+  assert.equal(scoreVisit(saved.rules, { ...leg.next, remaining: 19 }, [d20], false, true).outcome, 'checkout');
   assert.equal(suggestCheckout(saved.rules, scoreVisit(saved.rules, { ...leg.next, remaining: 19 }, []), 3), null);
   assert.deepEqual(parseDartsGame(JSON.stringify(saved)), saved);
   saved.draws[0].singlesOnlyVisits = 1;
