@@ -89,8 +89,11 @@ class DartsServiceTests(unittest.TestCase):
         saved = self.service.save_match("1", MATCH_ID, write(**opts))
         first_draw = saved.game.draws[0]
         hit = 20 if first_draw.colors[0] == "black" else 19
-        turns = [turn(ANTEK, dart(hit), dart(hit), dart(hit)) for _ in range(5)]
-        turns.append(turn(ANTEK, dart(hit)))
+        turns = [turn(ANTEK, dart(hit), dart(hit), dart(hit)) for _ in range(4)]
+        if hit == 20:
+            turns.extend([turn(ANTEK, dart(20), dart(20), dart(3)), turn(ANTEK, dart(18))])
+        else:
+            turns.extend([turn(ANTEK, dart(19), dart(19), dart(19)), turn(ANTEK, dart(16))])
         for revision in range(1, 7):
             saved = self.service.save_match("1", MATCH_ID, write(revision, [turns[:revision]], **opts))
         self.assertEqual(saved.completed_legs, 1)
