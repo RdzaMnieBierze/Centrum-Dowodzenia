@@ -200,7 +200,10 @@ export default function DartsView({ activeProfile }: { activeProfile: Profile })
   return (
     <main className="darts-page">
       <header className="darts-heading">
-        <h1>Dart</h1>
+        <div className="darts-heading-copy">
+          <p className="eyebrow">Podaplikacja</p>
+          <h1>Dart</h1>
+        </div>
         {(screen === 'board' || screen === 'stats') && <button className="darts-button" type="button" onClick={showLobby} disabled={loading || saving}>Lista meczów</button>}
       </header>
       {saving && <p className={game?.rules.mode === 'clock' ? 'darts-timer-saving' : 'darts-muted'} role="status">Zapisywanie meczu…</p>}

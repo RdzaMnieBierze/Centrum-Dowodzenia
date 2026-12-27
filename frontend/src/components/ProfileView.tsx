@@ -57,15 +57,60 @@ export function ProfileView({ summary, authEnabled, onSaved, onNotice, onLogout 
   }
 
   return (
-    <section className="panel profile-view">
-      <div className="profile-view-heading"><div><p className="eyebrow">Mój profil</p><h1>{summary.profile.username}</h1><p className="overview-copy">Twoje podstawowe dane i najważniejsze statystyki aktywności.</p></div></div>
-      <div className="profile-stats"><div className="profile-stat"><strong>{summary.stats.completed_days}</strong><span>zaliczonych dni</span></div><div className="profile-stat"><strong>{formatDuration(summary.stats.active_seconds)}</strong><span>czasu aktywności</span></div></div>
+    <main className="profile-page dashboard dashboard-command">
+      <section className="dashboard-utility profile-utility" aria-label="Statystyki profilu">
+        <div className="dashboard-utility-profile">
+          <span className="dashboard-profile-mark" aria-hidden="true">{summary.profile.username.slice(0, 1).toLocaleUpperCase('pl-PL')}</span>
+          <span><small>AKTYWNY PROFIL</small><strong>{summary.profile.username}</strong></span>
+        </div>
+        <div className="dashboard-utility-readiness">
+          <span>ZALICZONE DNI</span><strong>{summary.stats.completed_days}</strong>
+        </div>
+        <div className="dashboard-utility-readiness">
+          <span>CZAS AKTYWNOŚCI</span><strong>{formatDuration(summary.stats.active_seconds)}</strong>
+        </div>
+      </section>
+
+      <section className="dashboard-heading profile-heading">
+        <div className="dashboard-section-title"><h2>Moje dane</h2><span>Profil, aktywność i masa ciała.</span></div>
+      </section>
+
       <div className="profile-data-grid">
-        <section className="profile-data-card"><h3>Wzrost</h3><p>Zapisz wzrost profilu. Możesz go później poprawić.</p><div className="profile-input-row"><input className="profile-input" value={height} onChange={(event) => setHeight(event.target.value)} type="number" min="50" max="300" step="0.1" placeholder="np. 178" /><button className="profile-save" type="button" onClick={() => void saveHeight()}>Zapisz</button></div></section>
-        <section className="profile-data-card"><h3>Waga</h3><p>Pomiar zostanie zapisany automatycznie z dzisiejszą datą.</p><div className="profile-input-row"><input className="profile-input" value={weight} onChange={(event) => setWeight(event.target.value)} type="number" min="1" max="500" step="0.1" placeholder="Waga w kg" /><button className="profile-save" type="button" onClick={() => void saveWeight()}>Dodaj</button></div><div className="weight-history">{summary.weights.length ? summary.weights.map((entry) => <div className="weight-entry" key={entry.measurement_date}><span>{formatDate(entry.measurement_date)}</span><strong>{entry.weight_kg} kg</strong><button className="weight-delete" type="button" onClick={() => void deleteWeight(entry.measurement_date)} disabled={deletingWeightDate === entry.measurement_date} aria-label={`Usuń pomiar z dnia ${formatDate(entry.measurement_date)}`}>Usuń</button></div>) : <div className="empty">Brak zapisanych pomiarów.</div>}</div></section>
+        <section className="profile-data-card">
+          <h3>Wzrost</h3>
+          <p>Zapisz wzrost profilu. Możesz go później poprawić.</p>
+          <div className="profile-input-row">
+            <input className="profile-input" value={height} onChange={(event) => setHeight(event.target.value)} type="number" min="50" max="300" step="0.1" placeholder="np. 178" aria-label="Wzrost w centymetrach" />
+            <button className="profile-save" type="button" onClick={() => void saveHeight()}>Zapisz</button>
+          </div>
+        </section>
+
+        <section className="profile-data-card">
+          <h3>Waga</h3>
+          <p>Pomiar zostanie zapisany automatycznie z dzisiejszą datą.</p>
+          <div className="profile-input-row">
+            <input className="profile-input" value={weight} onChange={(event) => setWeight(event.target.value)} type="number" min="1" max="500" step="0.1" placeholder="Waga w kg" aria-label="Waga w kilogramach" />
+            <button className="profile-save" type="button" onClick={() => void saveWeight()}>Dodaj</button>
+          </div>
+          <div className="weight-history">
+            {summary.weights.length ? summary.weights.map((entry) => <div className="weight-entry" key={entry.measurement_date}>
+              <span>{formatDate(entry.measurement_date)}</span><strong>{entry.weight_kg} kg</strong>
+              <button className="weight-delete" type="button" onClick={() => void deleteWeight(entry.measurement_date)} disabled={deletingWeightDate === entry.measurement_date} aria-label={'Usuń pomiar z dnia ' + formatDate(entry.measurement_date)}>Usuń</button>
+            </div>) : <div className="empty">Brak zapisanych pomiarów.</div>}
+          </div>
+        </section>
       </div>
-      <section className="profile-data-card weight-chart-card"><h3>Historia wagi</h3><p>Zmiana masy ciała w czasie.</p><WeightChart weights={summary.weights} /></section>
-      {authEnabled && <section className="profile-data-card account-security-card"><div><p className="eyebrow">Konto</p><h3>Bezpieczeństwo</h3><p>Logowanie do profilu {summary.profile.username} jest obsługiwane przez Google.</p></div><div className="account-security-actions"><button className="profile-save profile-logout-button" type="button" onClick={onLogout}>Wyloguj</button></div></section>}
-    </section>
+
+      <section className="profile-data-card weight-chart-card">
+        <h3>Historia wagi</h3>
+        <p>Zmiana masy ciała w czasie.</p>
+        <WeightChart weights={summary.weights} />
+      </section>
+
+      {authEnabled && <section className="profile-data-card account-security-card">
+        <div><p className="eyebrow">Konto</p><h3>Bezpieczeństwo</h3><p>Logowanie do profilu {summary.profile.username} jest obsługiwane przez Google.</p></div>
+        <div className="account-security-actions"><button className="profile-save profile-logout-button" type="button" onClick={onLogout}>Wyloguj</button></div>
+      </section>}
+    </main>
   );
 }

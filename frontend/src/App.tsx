@@ -217,7 +217,7 @@ export default function App() {
   }
 
   return (
-    <div className={view === 'darts' ? 'shell darts-shell' : view === 'dashboard' ? 'shell dashboard-shell' : 'shell'}>
+    <div className={view === 'darts' ? 'shell dashboard-shell darts-shell' : view === 'dashboard' || view === 'profile' ? 'shell dashboard-shell' : 'shell'}>
       <header className="topbar">
         <button className="brand brand-button" type="button" onClick={() => setView('dashboard')} aria-label="Wróć do Centrum Dowodzenia">
           <span className="brand-mark">✦</span>
@@ -233,7 +233,7 @@ export default function App() {
         </div>
       </header>
 
-      {view !== 'darts' && view !== 'dashboard' && <section className="hero"><div><p className="eyebrow">{view === 'profile' ? 'Mój profil' : 'Podaplikacja'}</p><h1>{view === 'profile' ? 'Twój profil.' : view === 'notes' ? 'Myśli na widoku.' : <>Małe kroki.<br />Równe tempo.</>}</h1></div><p className="hero-copy">{view === 'profile' ? 'Zobacz aktywność i dbaj o swoje dane.' : view === 'notes' ? 'Porządkuj codzienne sprawy na kolorowych tablicach.' : 'Zapisuj serie, odhaczaj aktywne dni i buduj regularność bez zbędnych komplikacji.'}</p></section>}
+      {view !== 'darts' && view !== 'dashboard' && view !== 'profile' && <section className="hero"><div><p className="eyebrow">{view === 'profile' ? 'Mój profil' : 'Podaplikacja'}</p><h1>{view === 'profile' ? 'Twój profil.' : view === 'notes' ? 'Myśli na widoku.' : <>Małe kroki.<br />Równe tempo.</>}</h1></div><p className="hero-copy">{view === 'profile' ? 'Zobacz aktywność i dbaj o swoje dane.' : view === 'notes' ? 'Porządkuj codzienne sprawy na kolorowych tablicach.' : 'Zapisuj serie, odhaczaj aktywne dni i buduj regularność bez zbędnych komplikacji.'}</p></section>}
 
       {view === 'dashboard' && (dashboardPreferences ? <CustomizableDashboardView activeProfile={activeProfile} apps={dashboardPreferences.apps} onOrderChange={(order) => void saveDashboardOrder(order)} onOpenApp={openApp} /> : <div className="loading-screen section-loading">Ładowanie Centrum Dowodzenia…</div>)}
       {view === 'profile' && (profileSummary ? <ProfileView summary={profileSummary} authEnabled={authSession.auth_enabled} onSaved={loadProfileSummary} onNotice={showNotice} onLogout={() => void logout()} /> : <div className="loading-screen section-loading">Ładowanie profilu…</div>)}

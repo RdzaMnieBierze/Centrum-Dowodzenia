@@ -456,3 +456,147 @@
 .darts-sort-button:hover { color: #e0bb70; }
 .darts-sort-button:focus-visible { outline: 2px solid #e5c779; outline-offset: 2px; border-radius: 4px; }
 .darts-sort-indicator { color: #e0bb70; font-size: .85em; }
+
+
+/* Use the same command desk palette and compact surfaces as the home screen. */
+.darts-shell {
+  --panel: #171b18;
+  --line: rgba(224, 225, 207, .12);
+  --muted: #9da69a;
+  --purple: #d7b76f;
+  --mint: #86c596;
+  color: #e8e8dc;
+}
+.darts-shell .topbar {
+  margin-bottom: 20px;
+  padding-bottom: 15px;
+  border-bottom: 1px solid rgba(224, 225, 207, .1);
+}
+.darts-shell::before { background: #101411; }
+.darts-shell::after {
+  top: 72px;
+  right: max(-235px, -15vw);
+  width: min(58vw, 680px);
+  opacity: .055;
+  background:
+    radial-gradient(circle, #d7b76f 0 1.7%, transparent 2%),
+    radial-gradient(circle, transparent 0 8%, rgba(134, 197, 150, .34) 8.3% 8.7%, transparent 9% 34%,
+      rgba(215, 183, 111, .3) 34.3% 34.7%, transparent 35% 58%,
+      rgba(134, 197, 150, .28) 58.3% 58.7%, transparent 59%),
+    repeating-conic-gradient(from -9deg,
+      rgba(215, 183, 111, .12) 0deg 8.5deg,
+      rgba(224, 225, 207, .06) 8.5deg 9deg,
+      rgba(134, 197, 150, .08) 9deg 17.5deg,
+      rgba(224, 225, 207, .06) 17.5deg 18deg);
+}
+.darts-page { --dart-accent: #d7b76f; --dart-green: #86c596; --dart-red: #ff978a; gap: 18px; }
+.darts-page::before { background: radial-gradient(ellipse, rgba(215, 183, 111, .06), transparent 68%); }
+.darts-heading { align-items: center; min-height: 44px; }
+.darts-heading-copy { display: grid; gap: 2px; }
+.darts-heading-copy .eyebrow { margin: 0; color: #d7b76f; font-size: .62rem; letter-spacing: .12em; }
+.darts-heading h1 {
+  color: #e8e8dc;
+  background: none;
+  font-size: 1.35rem;
+  font-weight: 780;
+  line-height: 1.2;
+  letter-spacing: -.035em;
+  -webkit-text-fill-color: currentColor;
+}
+.darts-page .panel {
+  border-color: rgba(224, 225, 207, .12);
+  border-radius: 14px;
+  background: #171b18;
+  box-shadow: inset 0 1px rgba(255, 255, 255, .025), 0 10px 24px rgba(0, 0, 0, .13);
+}
+.darts-panel { gap: 13px; padding: clamp(14px, 2.5vw, 22px); }
+.darts-panel h2 { color: #e8e8dc; font-size: clamp(1.08rem, 2vw, 1.25rem); }
+.darts-panel .eyebrow { color: #d7b76f; }
+.darts-page .darts-button {
+  border-color: rgba(224, 225, 207, .14);
+  border-radius: 9px;
+  color: #e8e8dc;
+  background: #1d231e;
+  box-shadow: none;
+}
+.darts-page .darts-button:hover:not(:disabled) {
+  border-color: rgba(215, 183, 111, .55);
+  color: #f0dfb0;
+  background: #242a24;
+}
+.darts-page .darts-button[aria-pressed='true'] {
+  border-color: rgba(215, 183, 111, .65);
+  color: #f0dfb0;
+  background: #29261e;
+  box-shadow: inset 0 0 0 1px rgba(215, 183, 111, .12);
+}
+.darts-page .darts-primary {
+  border-color: #86c596;
+  color: #111711;
+  background: #86c596;
+  box-shadow: none;
+}
+.darts-page .darts-primary:hover:not(:disabled) { color: #111711; background: #9bd6a9; }
+.darts-page .darts-fields select, .darts-page .darts-guest input, .darts-page .darts-leg-select {
+  border-color: rgba(224, 225, 207, .14);
+  border-radius: 9px;
+  color: #e8e8dc;
+  background-color: #101411;
+}
+.darts-page .darts-fields select:focus, .darts-page .darts-guest input:focus, .darts-page .darts-leg-select:focus {
+  border-color: #86c596;
+  box-shadow: 0 0 0 3px rgba(134, 197, 150, .1);
+}
+.darts-page .darts-check {
+  border-color: rgba(224, 225, 207, .13);
+  border-radius: 9px;
+  background: #1a1f1b;
+}
+.darts-page .darts-check:hover { border-color: rgba(134, 197, 150, .4); }
+.darts-page .darts-check:has(input:checked) { border-color: rgba(215, 183, 111, .55); background: rgba(215, 183, 111, .08); }
+.darts-page .darts-check input { accent-color: #86c596; }
+.darts-page .darts-score-card {
+  border-color: rgba(224, 225, 207, .12);
+  border-radius: 12px;
+  background: #1a1f1b;
+}
+.darts-page .darts-score-active {
+  border-color: rgba(134, 197, 150, .55);
+  background: #1b2620;
+  box-shadow: inset 3px 0 #86c596;
+}
+.darts-page .darts-score-name span, .darts-page .darts-checkout strong, .darts-page .darts-draft-hit span { color: #d7b76f; }
+.darts-page .darts-remaining strong { color: #e8e8dc; }
+.darts-page .darts-draft-hit {
+  border-color: rgba(215, 183, 111, .32);
+  color: #e8e8dc;
+  background: #24251e;
+}
+.darts-page .darts-match-list li {
+  border-color: rgba(224, 225, 207, .1);
+  border-radius: 9px;
+  background: #1a1f1b;
+}
+.darts-page .darts-match-link small { color: #929b8f; }
+.darts-page .darts-stats-grid > div {
+  border-color: rgba(224, 225, 207, .12);
+  border-radius: 11px;
+  background: #1a1f1b;
+}
+.darts-page .darts-stats-grid dt, .darts-page .darts-stats-grid small { color: #929b8f; }
+.darts-page .darts-stats-table :is(th, td) { border-color: rgba(224, 225, 207, .1); }
+.darts-page .darts-stats-details {
+  border-color: rgba(224, 225, 207, .12);
+  border-radius: 10px;
+  background: #141815;
+}
+.darts-page .darts-history li { border-color: rgba(224, 225, 207, .1); border-radius: 10px; background: #1a1f1b; }
+.darts-page :is(button, input, select):focus-visible {
+  outline-color: #d7b76f;
+  box-shadow: 0 0 0 3px rgba(215, 183, 111, .14);
+}
+.darts-shell .profile-switch:hover, .darts-shell .profile-switch.active {
+  border-color: rgba(215, 183, 111, .52);
+  color: #f0dfb0;
+  background: rgba(215, 183, 111, .09);
+}
