@@ -82,7 +82,7 @@ export function checkoutProgress(throws: DartsTrainingThrow[]): CheckoutProgress
   let hits = 0;
   for (let round = 0; round < CHECKOUT_TARGETS.length; round += 1) {
     const roundThrows = throws.filter((item) => item.round === round);
-    let remaining = CHECKOUT_TARGETS[round];
+    let remaining: number = CHECKOUT_TARGETS[round];
     let dartsUsed = 0;
     let closed = false;
     let hit = false;
