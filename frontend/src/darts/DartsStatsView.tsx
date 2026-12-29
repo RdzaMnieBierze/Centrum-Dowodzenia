@@ -6,6 +6,22 @@ import { DartsAverageChart } from './DartsAverageChart';
 import { DartsBoardHeatmap } from './DartsBoardHeatmap';
 
 type MatchResult = DartsStatistics['matches'][number];
+type GameMode = 'x01' | NonNullable<MatchResult['mode']>;
+
+function completedLegDarts(matches: DartsStatistics['matches'], mode: GameMode, startScore?: MatchResult['start_score']) {
+  return matches
+    .filter((match) => (match.mode ?? 'x01') === mode && (mode !== 'x01' || match.start_score === startScore))
+    .flatMap((match) => match.legs
+      .filter((leg) => leg.finished && !(mode === 'clock' && leg.darts_thrown === 20))
+      .map((leg) => leg.darts_thrown));
+}
+
+function throwCountSummary(values: number[]) {
+  return {
+    minimum: values.length ? Math.min(...values) : null,
+    average: values.length ? values.reduce((total, value) => total + value, 0) / values.length : null,
+  };
+}
 type FieldStatistic = DartsStatistics['fields'][number];
 type FieldSortKey = keyof FieldStatistic;
 type SortDirection = 'asc' | 'desc';
@@ -70,12 +86,7 @@ export function DartsStatsView({ onOpenMatch }: { onOpenMatch: (id: string) => v
   const clockTimes = matches.filter((match) => match.mode === 'clock')
     .flatMap((match) => match.legs.map((leg) => leg.time_ms).filter((time): time is number => time != null));
   const bestClockTime = clockTimes.length ? Math.min(...clockTimes) : null;
-  const bingoLegDarts = matches.filter((match) => match.mode === 'bingo')
-    .flatMap((match) => match.legs.filter((leg) => leg.finished).map((leg) => leg.darts_thrown));
-  const minBingoDarts = bingoLegDarts.length ? Math.min(...bingoLegDarts) : null;
-  const averageBingoDarts = bingoLegDarts.length
-    ? bingoLegDarts.reduce((total, darts) => total + darts, 0) / bingoLegDarts.length
-    : null;
+
 
   return (
     <>
@@ -98,21 +109,27 @@ export function DartsStatsView({ onOpenMatch }: { onOpenMatch: (id: string) => v
             <caption>Wyniki według formatu</caption>
             <thead><tr>
               <th scope="col">Format</th><th scope="col">Mecze</th><th scope="col">Wygrane</th><th scope="col">Śr. na 3</th>
-              <th scope="col">Najlepszy czas</th><th scope="col">Bingo · min. lotek</th><th scope="col">Bingo · śr. lotek</th>
+              <th scope="col">Najlepszy czas</th><th scope="col">Min. lotek do końca</th><th scope="col">Śr. lotek do końca</th>
             </tr></thead>
-            <tbody>{by_format.map((mode) => <tr key={mode.start_score}>
-              <th scope="row">{mode.start_score}</th><td>{mode.matches}</td><td>{mode.match_wins}</td><td>{number(mode.average)}</td>
-              <td>—</td><td>—</td><td>—</td>
-            </tr>)}
-            {stats.other_modes?.map((row) => <tr key={row.mode}>
-              <th scope="row">{MODES[row.mode]}</th>
-              <td>{row.matches}</td><td>{row.mode === 'clock' ? '—' : row.match_wins}</td><td>—</td>
-              <td>{row.mode === 'clock' && bestClockTime !== null ? formatTime(bestClockTime) : '—'}</td>
-              <td>{row.mode === 'bingo' && minBingoDarts !== null ? minBingoDarts : '—'}</td>
-              <td>{row.mode === 'bingo' && averageBingoDarts !== null ? number(averageBingoDarts) : '—'}</td>
-            </tr>)}</tbody>
+            <tbody>{by_format.map((mode) => {
+              const throws = throwCountSummary(completedLegDarts(matches, 'x01', mode.start_score));
+              return <tr key={mode.start_score}>
+                <th scope="row">{mode.start_score}</th><td>{mode.matches}</td><td>{mode.match_wins}</td><td>{number(mode.average)}</td>
+                <td>—</td><td>{throws.minimum ?? '—'}</td><td>{number(throws.average)}</td>
+              </tr>;
+            })}
+            {stats.other_modes?.map((row) => {
+              const throws = throwCountSummary(completedLegDarts(matches, row.mode));
+              return <tr key={row.mode}>
+                <th scope="row">{MODES[row.mode]}</th>
+                <td>{row.matches}</td><td>{row.mode === 'clock' ? '—' : row.match_wins}</td><td>—</td>
+                <td>{row.mode === 'clock' && bestClockTime !== null ? formatTime(bestClockTime) : '—'}</td>
+                <td>{throws.minimum ?? '—'}</td><td>{number(throws.average)}</td>
+              </tr>;
+            })}</tbody>
           </table>
         </div>
+        <p className="darts-muted">Lotki liczę tylko w ukończonych legach. W „Najszybszym kółku” pomijam wyniki z 20 lotkami, bo w starszych zapisach nie rejestrowano pudeł.</p>
       </section>
 
       <DartsAverageChart matches={matches} />
