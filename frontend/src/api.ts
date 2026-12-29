@@ -14,7 +14,10 @@ import type {
   EntityId,
 } from './types';
 import type { DartsPlayer } from './darts/game';
-import type { DartsMatch, DartsMatchSummary, DartsMatchWrite, DartsStatistics } from './darts/types';
+import type {
+  DartsMatch, DartsMatchSummary, DartsMatchWrite, DartsStatistics,
+  DartsTrainingSession, DartsTrainingSessionWrite,
+} from './darts/types';
 
 const apiBaseUrl = (import.meta.env.VITE_API_URL ?? '').replace(/\/$/, '');
 let accessToken: string | null = null;
@@ -108,6 +111,12 @@ export const api = {
   },
   profileSummary: () => request<ProfileSummary>('/api/profile'),
   dartsStatistics: () => request<DartsStatistics>('/api/profile/darts'),
+  dartsTrainingSessions: () => request<DartsTrainingSession[]>('/api/darts/training/sessions'),
+  saveDartsTrainingSession: (id: string, body: DartsTrainingSessionWrite) =>
+    request<DartsTrainingSession>('/api/darts/training/sessions/' + id, {
+      method: 'PUT',
+      body: JSON.stringify(body),
+    }),
   saveHeight: (heightCm: number) => request('/api/profile/height', {
     method: 'PUT',
     body: JSON.stringify({ height_cm: heightCm }),

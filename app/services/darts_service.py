@@ -8,6 +8,7 @@ from app.models.darts import (
     DART_FIELDS, Dart, DartsGame, DartsMatch, DartsMatchWrite, DartsPlayer, LegDraw,
     match_winners, replay_game, validate_match_edit,
 )
+from app.models.darts_training import DartsTrainingSession, DartsTrainingSessionWrite
 from app.services.darts_storage import FirestoreDartsStorage, SQLiteDartsStorage
 
 
@@ -16,6 +17,14 @@ class DartsMatchNotFound(Exception):
 
 
 class DartsMatchChanged(Exception):
+    pass
+
+
+class DartsTrainingSessionNotFound(Exception):
+    pass
+
+
+class DartsTrainingSessionChanged(Exception):
     pass
 
 
@@ -161,3 +170,53 @@ class DartsService:
             )
 
         return self.store.update_match(match_id, update)
+
+    def list_training_sessions(self, profile_id: str):
+        return sorted(
+            self.store.list_training_sessions(profile_id),
+            key=lambda session: session.updated_at,
+            reverse=True,
+        )
+
+    def save_training_session(self, profile_id: str, session_id: str, body: DartsTrainingSessionWrite):
+        now = datetime.now(timezone.utc).isoformat(timespec="milliseconds")
+
+        def update(current: DartsTrainingSession | None):
+            if current is None:
+                if body.revision != 0:
+                    raise DartsTrainingSessionNotFound()
+                return DartsTrainingSession(
+                    id=session_id,
+                    revision=1,
+                    profile_id=profile_id,
+                    drill_id=body.drill_id,
+                    throws=body.throws,
+                    created_at=now,
+                    updated_at=now,
+                    completed_at=now if body.completed else None,
+                )
+
+            if current.profile_id != profile_id:
+                raise DartsTrainingSessionNotFound()
+            if current.revision != body.revision:
+                raise DartsTrainingSessionChanged()
+            if current.drill_id != body.drill_id:
+                raise ValueError("Rodzaj ćwiczenia w zapisanej sesji jest stały")
+            if current.completed_at is not None:
+                if body.throws != current.throws or not body.completed:
+                    raise ValueError("Zakończona sesja treningowa jest tylko do odczytu")
+                return current
+            if body.completed and not body.throws:
+                raise ValueError("Zapisz przynajmniej jeden rzut przed zakończeniem treningu")
+            if body.throws == current.throws and not body.completed:
+                return current
+
+            return current.model_copy(update={
+                "revision": current.revision + 1,
+                "throws": body.throws,
+                "updated_at": now,
+                "completed_at": now if body.completed else None,
+            })
+
+        return self.store.update_training_session(session_id, update)
+

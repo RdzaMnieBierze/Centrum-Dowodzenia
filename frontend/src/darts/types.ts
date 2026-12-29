@@ -80,3 +80,21 @@ export type DartsStatistics = {
     legs: DartsLegScore[];
   }>;
 };
+
+export type DartsTrainingDrillId = 'twenty' | 'clock' | 'scoring' | 'doubles' | 'checkouts';
+export type DartsTrainingThrow = { round: number; dart: import('./game').Dart };
+export type DartsTrainingSession = {
+  id: string;
+  revision: number;
+  drill_id: DartsTrainingDrillId;
+  throws: DartsTrainingThrow[];
+  created_at: string;
+  updated_at: string;
+  completed_at: string | null;
+};
+export type DartsTrainingSessionWrite = {
+  revision: number;
+  drill_id: DartsTrainingDrillId;
+  throws: DartsTrainingThrow[];
+  completed: boolean;
+};

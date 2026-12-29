@@ -4,11 +4,16 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, Response
 
 from app.models.darts import DartsGuestRequest, DartsMatchWrite
-from app.services.darts_service import DartsMatchChanged, DartsMatchNotFound, DartsService
+from app.models.darts_training import DartsTrainingSessionWrite
+from app.services.darts_service import (
+    DartsMatchChanged, DartsMatchNotFound, DartsService,
+    DartsTrainingSessionChanged, DartsTrainingSessionNotFound,
+)
 from app.services.darts_statistics import darts_statistics
 
 
 MatchId = Annotated[str, Path(pattern=r"^[a-f0-9]{32}$")]
+TrainingSessionId = Annotated[str, Path(pattern=r"^[a-f0-9]{32}$")]
 
 
 def darts_router(service: DartsService, active_profile_id: Callable):
@@ -64,6 +69,29 @@ def darts_router(service: DartsService, active_profile_id: Callable):
         except DartsMatchChanged as error:
             raise HTTPException(status_code=409, detail="Zmieniono wynik meczu. Odśwież listę i sprawdź wynik przed usunięciem.") from error
         return Response(status_code=204)
+
+
+    @router.get("/darts/training/sessions")
+    def training_sessions(profile_id: str | int = Depends(active_profile_id)):
+        return [
+            session.model_dump(exclude={"profile_id"})
+            for session in service.list_training_sessions(str(profile_id))
+        ]
+
+    @router.put("/darts/training/sessions/{session_id}")
+    def save_training_session(
+        session_id: TrainingSessionId,
+        body: DartsTrainingSessionWrite,
+        profile_id: str | int = Depends(active_profile_id),
+    ):
+        try:
+            return service.save_training_session(str(profile_id), session_id, body).model_dump(exclude={"profile_id"})
+        except DartsTrainingSessionNotFound as error:
+            raise HTTPException(status_code=404, detail="Nie znaleziono sesji treningowej") from error
+        except DartsTrainingSessionChanged as error:
+            raise HTTPException(status_code=409, detail="Sesja zmieniła się na innym urządzeniu. Odśwież trening.") from error
+        except ValueError as error:
+            raise HTTPException(status_code=400, detail=str(error)) from error
 
     @router.get("/profile/darts")
     def profile_statistics(profile_id: str | int = Depends(active_profile_id)):
