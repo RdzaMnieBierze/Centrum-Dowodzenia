@@ -125,7 +125,7 @@ export function DartsStatsView({ onOpenMatch }: { onOpenMatch: (id: string) => v
             <dt>×{item.multiplier}</dt><dd>{item.hits}</dd><small>{item.percent_of_hits === null ? '—' : `${number(item.percent_of_hits)}%`}</small>
           </div>)}
         </dl>
-        <DartsBoardHeatmap fields={fields} />
+        <DartsBoardHeatmap fields={fields} dartsThrown={summary.darts_thrown} />
         <details className="darts-stats-details">
           <summary>Rozkład pól 1–20 i 25</summary>
           <div className="darts-stats-table-scroll">

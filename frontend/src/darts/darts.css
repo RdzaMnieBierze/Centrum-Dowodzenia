@@ -647,3 +647,22 @@
 }
 .darts-heatmap-bull-label { font-size: 8px; }
 .darts-heatmap-note { width: 100%; }
+
+
+.darts-heatmap-multiplier-key { display: flex; flex-wrap: wrap; justify-content: center; gap: .35rem .85rem; color: #b7bbaf; font-size: .68rem; }
+.darts-heatmap-multiplier-key b { margin-right: .18rem; color: #e8e8dc; }
+.darts-heatmap-multiplier-label {
+  fill: #f3f0e5;
+  stroke: #101411;
+  stroke-width: 2.2px;
+  paint-order: stroke fill;
+  font: 700 7.5px system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+.darts-heatmap-multiplier-triple { font-size: 6.5px; }
+.darts-heatmap-bull-label { font-size: 6.5px; }
+.darts-heatmap-bull-label-inner { font-size: 5.7px; }
+@media (max-width: 520px) {
+  .darts-heatmap-multiplier-key { gap: .3rem .6rem; font-size: .62rem; }
+}
