@@ -600,3 +600,50 @@
   color: #f0dfb0;
   background: rgba(215, 183, 111, .09);
 }
+
+
+/* Keep the keypad faithful to the dartboard after the shared button theme. */
+.darts-page .darts-pad .darts-button[data-color='black'] {
+  border-color: #536052;
+  color: #f4eddd;
+  background: #111713;
+}
+.darts-page .darts-pad .darts-button[data-color='white'] {
+  border-color: #fff4d8;
+  color: #171b16;
+  background: #f2e7cb;
+}
+.darts-page .darts-pad .darts-button[data-color='green'] {
+  border-color: #6bc68a;
+  color: #f7fff5;
+  background: linear-gradient(145deg, #328e59, #20663f);
+}
+.darts-page .darts-pad .darts-button[data-color='red'] {
+  border-color: #fa8b70;
+  color: #fff8f1;
+  background: linear-gradient(145deg, #d14d47, #9d302e);
+}
+.darts-page .darts-pad .darts-button[data-color]:hover:not(:disabled) { filter: brightness(1.13); }
+
+.darts-heatmap { display: grid; justify-items: center; gap: .65rem; min-width: 0; }
+.darts-heatmap-heading { width: 100%; }
+.darts-heatmap-heading h3 { color: #e8e8dc; font-size: 1rem; letter-spacing: -.025em; }
+.darts-heatmap-heading p, .darts-heatmap-note { margin: .25rem 0 0; color: #9da69a; font-size: .75rem; line-height: 1.45; }
+.darts-heatmap-scale { display: grid; grid-template-columns: auto minmax(100px, 1fr) auto; align-items: center; gap: .5rem; width: min(100%, 520px); color: #9da69a; font-size: .68rem; font-variant-numeric: tabular-nums; }
+.darts-heatmap-gradient { height: 8px; border: 1px solid rgba(224, 225, 207, .1); border-radius: 999px; background: linear-gradient(90deg, #29332b, #4d8c62, #d7b76f, #d96858); }
+.darts-heatmap-scroll { display: flex; justify-content: center; width: 100%; overflow-x: auto; overscroll-behavior-x: contain; }
+.darts-heatmap-svg { display: block; width: min(100%, 540px); min-width: 420px; height: auto; }
+.darts-heatmap-board-edge { fill: #101411; stroke: rgba(224, 225, 207, .28); stroke-width: 2; }
+.darts-heatmap-sector { stroke: #101411; stroke-width: 1.35; stroke-linejoin: round; }
+.darts-heatmap-bull { stroke: #101411; stroke-width: 2; }
+.darts-heatmap-bull-inner { stroke: rgba(255, 255, 255, .48); stroke-width: 1.4; }
+.darts-heatmap-label, .darts-heatmap-bull-label {
+  fill: #f3f0e5;
+  stroke: #101411;
+  stroke-width: 2.5px;
+  paint-order: stroke fill;
+  font: 700 9px system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.darts-heatmap-bull-label { font-size: 8px; }
+.darts-heatmap-note { width: 100%; }
